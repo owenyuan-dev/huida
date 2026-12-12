@@ -1,0 +1,66 @@
+{
+  "id": "kb-qa-chat",
+  "displayName": "KB-QA 企业知识库智能客服插件",
+  "version": "1.0.0",
+  "description": "开箱即用的 RAG 企业知识库智能客服 uni_modules 插件，支持悬浮球/页面内嵌双模式、引用页码溯源、推荐问题、拒答自动转人工，适配微信小程序、抖音小程序、H5 与 App。",
+  "keywords": [
+    "RAG",
+    "AI客服",
+    "知识库问答",
+    "智能客服",
+    "kb-qa-rag",
+    "uni_modules"
+  ],
+  "dcloudext": {
+    "category": [
+      "前端组件",
+      "通用组件"
+    ],
+    "sale": {
+      "regular": {
+        "price": "0.00"
+      },
+      "sourcecode": {
+        "price": "0.00"
+      }
+    }
+  },
+  "uni_modules": {
+    "dependencies": [],
+    "encrypt": [],
+    "platforms": {
+      "cloud": {
+        "tcb": "y",
+        "aliyun": "y"
+      },
+      "client": {
+        "Vue": {
+          "vue2": "y",
+          "vue3": "y"
+        },
+        "App": {
+          "app-vue": "y",
+          "app-nvue": "n"
+        },
+        "H5-mobile": {
+          "Safari": "y",
+          "Android Browser": "y",
+          "微信浏览器(Android)": "y",
+          "QQ浏览器(Android)": "y"
+        },
+        "H5-pc": {
+          "Chrome": "y",
+          "Edge": "y",
+          "Firefox": "y",
+          "Safari": "y"
+        },
+        "小程序": {
+          "微信": "y",
+          "阿里": "y",
+          "字节跳动": "y",
+          "百度": "y"
+        }
+      }
+    }
+  }
+}

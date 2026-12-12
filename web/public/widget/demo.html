@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>PC 无框架原生 JS 嵌入式智能客服演示页（悬浮 + 内嵌双模式）</title>
+    <style>
+      body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif; background: #f8fafc; color: #0f172a; }
+      header { background: linear-gradient(135deg, #1d4ed8, #0f172a); color: #fff; padding: 48px 24px; text-align: center; }
+      header h1 { margin: 0 0 12px; font-size: 30px; }
+      header p { margin: 0 auto; max-width: 720px; opacity: 0.9; line-height: 1.7; }
+      main { max-width: 1120px; margin: 28px auto; padding: 0 20px; display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 20px; }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+      .card { background: #fff; border-radius: 12px; padding: 22px; border: 1px solid #e2e8f0; margin-bottom: 18px; }
+      h2 { margin-top: 0; font-size: 18px; }
+      pre { background: #0f172a; color: #e2e8f0; padding: 14px; border-radius: 8px; overflow-x: auto; font-size: 12.5px; line-height: 1.6; }
+      .btn-row { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+      button.demo-btn { background: #2080f0; color: #fff; border: none; padding: 9px 15px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
+      button.demo-btn.secondary { background: #475569; }
+      #inline-slot { height: 540px; }
+      #event-log { font-size: 12px; color: #475569; background: #f1f5f9; padding: 10px; border-radius: 8px; margin-top: 10px; min-height: 36px; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>PC 无框架原生 JS 嵌入式智能客服演示</h1>
+      <p>
+        本页面为纯静态 HTML（未引入 Vue / React / jQuery），演示通过单文件
+        <code>kb-qa-widget.js</code> 同时实现<strong>右下角悬浮客服球</strong>与<strong>后台侧边栏内嵌（Inline）</strong>双模式，支持 Shadow DOM 样式隔离、拒答转人工事件回调与业务上下文注入。
+      </p>
+    </header>
+
+    <main>
+      <div>
+        <div class="card">
+          <h2>方式 1：官网右下角悬浮球（一行 &lt;script&gt; 引入）</h2>
+          <pre>&lt;script
+  src="http://127.0.0.1:8088/widget/kb-qa-widget.js"
+  data-api-base="/rag-api/api/v1"
+  data-mode="float"
+  data-title="企业知识库智能客服"
+  data-handoff-text="转人工客服"
+  data-theme="#2080f0"
+&gt;&lt;/script&gt;</pre>
+          <div class="btn-row">
+            <button class="demo-btn" onclick="window.KbQaWidget?.ask('智检通系统对服务器和数据库有哪些要求？')">
+              拉起右下角悬浮球提问
+            </button>
+            <button class="demo-btn secondary" onclick="window.KbQaWidget?.ask('明天上海天气怎么样？')">
+              测试拒答 → 自动触发转人工
+            </button>
+          </div>
+          <div id="event-log">事件监听日志：等待交互...</div>
+        </div>
+
+        <div class="card">
+          <h2>方式 2：嵌入 ERP / CRM / 客服工作台指定容器（Inline 模式）</h2>
+          <pre>window.KbQaWidget.mount('#inline-slot', {
+  mode: 'inline',
+  apiBase: '/rag-api/api/v1',
+  title: '坐席知识库 Copilot',
+  extraContext: '当前工单: 售后物流咨询',
+  theme: '#0f766e',
+});</pre>
+        </div>
+      </div>
+
+      <div>
+        <div class="card" style="padding: 14px;">
+          <h2 style="margin-bottom: 10px;">Inline 内嵌模式实时预览（无框架挂载）</h2>
+          <div id="inline-slot"></div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 方式 1：一行引入右下角悬浮球 -->
+    <script
+      src="/widget/kb-qa-widget.js"
+      data-api-base="/rag-api/api/v1"
+      data-mode="float"
+      data-title="企业知识库智能客服"
+      data-handoff-text="转人工专员"
+      data-theme="#2080f0"
+    ></script>
+
+    <!-- 方式 2：演示 JS 动态挂载 Inline 侧边栏实例 + 监听转人工事件 -->
+    <script>
+      window.addEventListener('DOMContentLoaded', function () {
+        const logEl = document.getElementById('event-log');
+        const log = (msg) => {
+          logEl.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
+        };
+
+        if (window.KbQaWidget) {
+          window.KbQaWidget.on('handoff', function (detail) {
+            log('捕获转人工事件 (kbqa:handoff): 问题="' + detail.question + '", 原因=' + detail.reason);
+          });
+
+          const inlineWidget = window.KbQaWidget.mount('#inline-slot', {
+            mode: 'inline',
+            apiBase: '/rag-api/api/v1',
+            title: '坐席知识库助手（Inline 嵌入）',
+            theme: '#0f766e',
+            extraContext: '宿主系统: ERP 售后工单页',
+          });
+          inlineWidget?.on('handoff', function (detail) {
+            log('Inline 助手触发转人工: ' + detail.question);
+          });
+        }
+      });
+    </script>
+  </body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "$schema": "https://developers.openai.com/codex/hooks",
+  "comment": "Codex Hooks 配置。matcher 字段随版本变化，落地时以 /hooks 显示的事件结构为准。非 managed hook 需 trust 后运行。脚本第一阶段只提示（exit 0）。详见 .agents/hooks/settings-examples.md",
+  "UserPromptSubmit": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node scripts/ai-hooks/scan-sensitive.mjs"
+        }
+      ]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": {
+        "tool_name": "edit"
+      },
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node scripts/ai-hooks/post-edit-check.mjs"
+        }
+      ]
+    }
+  ],
+  "Stop": [
+    {
+      "hooks": [
+        {
+          "type": "command",
+          "command": "node scripts/ai-hooks/stop-validate.mjs"
+        }
+      ]
+    }
+  ]
+}

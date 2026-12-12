@@ -1,0 +1,59 @@
+[project]
+name = "kb-qa-rag"
+version = "0.3.0"
+description = "企业级一体化 AI 知识库与业务智能体平台（Hybrid RAG + Text2SQL + MCP + LangGraph HITL）"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.6",
+    "python-multipart>=0.0.12",
+    "psycopg[binary,pool]>=3.2",
+    "pgvector>=0.3.6",
+    "openai>=1.100",
+    "httpx[socks]>=0.27",
+    "python-dotenv>=1.0",
+    "pymupdf>=1.24",
+    "jieba>=0.42.1",
+    "rank-bm25>=0.2.2",
+    "cryptography>=43.0",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+    # v2 Agent / Text2SQL / MCP / Redis 治理与可观测扩展
+    "redis>=5.2",
+    "sqlglot>=25.30",
+    "langgraph>=0.3",
+    "langgraph-checkpoint-postgres>=2.0",
+    "langchain-core>=0.3",
+    "langchain-openai>=0.3",
+    "langchain-mcp-adapters>=0.1",
+    "mcp>=1.3",
+    "langfuse>=2.59",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "ruff>=0.7",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/kb_qa"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+asyncio_default_fixture_loop_scope = "function"

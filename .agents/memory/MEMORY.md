@@ -1,0 +1,18 @@
+# Memory 索引
+
+> 按主题聚类分组（组内最近变更优先）。已完成的历史状态标注 `[已完成 YYYY-MM-DD]`。新条目加在对应组顶部，写完跑 `pnpm ai:setup-adapters` 同步到 recall 路径。机制见 `README.md`，写入规范见 `.agents/skills/core/memory-skill.md`。
+
+<!-- 本文件是模板空索引。接入项目后，按下方分组沉淀 memory：
+     每条格式「- [标题](<slug>.md) — 一句话 hook（踩坑根因 / 关键决策 / 架构状态）」。
+     memory 只记「git log / CLAUDE.md / 代码本身看不出，且未来会再用到」的 why。详见 memory-skill.md §2。 -->
+
+## AI 治理与流程
+
+<!-- 示例（删掉本注释后使用）：
+- [禁止主动 dev 调试](no-dev-debug-manually.md) — 用户要求不主动启动 dev server / 不跑真机验收，运行时验收全交人工；AI 只做静态验证
+- [外部 skill 治理立场](external-skills-governance.md) — 外部 skill 不留原始形态，本地化到 core（抽方法论→单文件+补路由+删原目录）
+-->
+
+## 业务 / 技术域
+
+<!-- 按项目实际技术栈分组。示例主题：认证 · 请求层 · 状态管理 · UI 组件 · 构建 · 平台能力 · 第三方库踩坑 -->

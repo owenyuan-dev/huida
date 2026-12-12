@@ -1,0 +1,14 @@
+server:
+  port: ${GATEWAY_PORT:8090}
+
+gateway:
+  rag-engine-base-url: ${RAG_ENGINE_BASE_URL:http://127.0.0.1:8000}
+  jwt:
+    secret: ${GATEWAY_JWT_SECRET:kb-qa-rag-enterprise-gateway-2026-hmac-sha256-secret-key-32bytes}
+    expiration-seconds: 86400
+  rate-limit:
+    requests-per-minute: 60
+
+logging:
+  level:
+    com.kbqa.gateway: INFO

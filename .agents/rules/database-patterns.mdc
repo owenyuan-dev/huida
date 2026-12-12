@@ -1,0 +1,10 @@
+---
+description: PostgreSQL/MySQL 建模、零停机迁移、索引锁与 Redis Lua/缓存/异步队列规范
+globs: ["**/*.sql", "**/schema.prisma", "**/migrations/**", "**/alembic/**", "**/*redis*", "**/*queue*"]
+alwaysApply: false
+---
+
+# 数据库与缓存工程规范路由
+
+1. 修改数据表 Schema、编写迁移脚本、复杂 SQL 或金额/库存扣减逻辑前必读 `.agents/skills/relational-sql-migration-skill.md`。
+2. 编写 Redis 缓存、限流器、分布式锁或异步消息队列 Worker 前必读 `.agents/skills/redis-cache-queue-skill.md`。

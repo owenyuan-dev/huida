@@ -1,0 +1,37 @@
+services:
+  paradedb:
+    image: paradedb/paradedb:latest
+    container_name: kb-qa-pg
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kbqa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kbqa_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-kbqa}
+    ports:
+      - "${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql
+      - ../src/kb_qa/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../src/kb_qa/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kbqa} -d ${POSTGRES_DB:-kbqa}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: kb-qa-redis
+    restart: unless-stopped
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pg_data:
+  redis_data:

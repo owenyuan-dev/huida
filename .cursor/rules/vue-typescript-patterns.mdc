@@ -1,0 +1,19 @@
+# Vue3 / TypeScript 规则索引
+
+`.agents/` 是唯一维护源。本文件只作为 CodeBuddy 入口索引，不维护独立 Vue / TypeScript 规范。
+
+处理 Vue、TypeScript、组件、hooks、重构任务时必须读取：
+
+- `.agents/skills/core/vue3-typescript-skill.md`
+- `.agents/skills/core/component-skill.md`
+- `.agents/skills/core/composables-skill.md`
+- `.agents/rules/project-rules.md`
+- `.agents/project/folder-structure.md`
+- `.agents/workflows/refactor.md`
+
+硬性约束：
+
+- 使用 Vue3 Composition API 和 `<script setup lang="ts">`。
+- 禁止无意义 `any` / `as any`。
+- 定时器、事件监听、订阅必须清理。
+- 公共组件、全局 store、全局 request 相关变更标记 High Risk + 人工复核。

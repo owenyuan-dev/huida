@@ -1,0 +1,21 @@
+# 开发工作流索引
+
+`.agents/` 是唯一维护源。本文件只作为 CodeBuddy 入口索引，不维护独立开发流程。
+
+开始任务前按 `.codebuddy/rules/project_rules.md` 选择 `dev-*` 工作流，并读取对应：
+
+- `.agents/workflows/*.md`
+- `.agents/rules/README.md`
+- `.agents/project/README.md`
+- `.agents/skills/core/*.md`
+- `CHECKLIST.md`（接入与校验清单）
+
+常用校验命令：
+
+- `pnpm lint`
+- `pnpm type-check`
+- `pnpm check:adapters`
+
+涉及 Claude Code / CodeBuddy 本地 skills 时运行：
+
+- `pnpm ai:setup-adapters`

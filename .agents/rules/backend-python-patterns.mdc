@@ -1,0 +1,11 @@
+---
+description: Python 3.12 + FastAPI 异步后端、数据库连接池、AI Agent 与 Pytest 编码规范
+globs: ["**/*.py", "pyproject.toml"]
+alwaysApply: false
+---
+
+# Python FastAPI & AI 引擎规范路由
+
+1. 编写或审查 `.py` 服务端代码前必读 `.agents/skills/python-fastapi-skill.md`。
+2. 严禁在 `async def` 路由或节点内直接调用同步阻塞库（如 `requests`、同步 `psycopg.connect`、大文件同步解析）。
+3. 涉及 SQL 建模、pgvector 索引或事务锁时同步读取 `.agents/skills/relational-sql-migration-skill.md`。

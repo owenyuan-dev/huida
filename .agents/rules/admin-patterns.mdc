@@ -1,0 +1,24 @@
+---
+globs: src/router/**,src/layout/**,src/layouts/**,src/views/**,src/directives/**
+---
+
+# 路由 / 布局 / 权限规则索引（admin-naive）
+
+`.agents/` 是唯一维护源。本文件只作为 CodeBuddy / Cursor 入口索引，不维护独立规范。
+
+处理路由、布局、菜单、权限、列表页任务时必须读取：
+
+- `.agents/skills/vue-router-skill.md`（路由模式 / 地图组织 / 守卫数组 / name 枚举）
+- `.agents/skills/admin-layout-skill.md`（布局选型 / 路由挂布局 / 菜单同源）
+- `.agents/skills/admin-permission-skill.md`（三层权限 / authKeys 集中 / v-auth 指令）
+- `.agents/skills/admin-table-skill.md`（列表页 CRUD / 分页契约）
+- `.agents/rules/platform-rules-admin.md`（多后台维度，若适用）
+- `.agents/rules/high-risk-rules.md`（登录 / 权限为高风险链路）
+
+硬性约束：
+
+- 路由 name 走枚举，禁硬编码路径字符串；新页面登记到对应路由地图，不另建散落路由文件。
+- 守卫逻辑追加进守卫数组，不散落注册 `router.beforeEach`。
+- 权限码一律引用集中枚举常量，禁止散落字符串字面量。
+- 菜单与路由同源：改菜单 = 改路由地图 meta，不另建菜单配置。
+- 登录 / 权限 / 路由拦截改动标记 High Risk + 双平台（若有）分别验证。

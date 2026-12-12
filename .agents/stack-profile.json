@@ -1,0 +1,14 @@
+{
+  "entryPoint": "AGENTS.md",
+  "commandPrefix": "dev-",
+  "flavors": [
+    "vue-base",
+    "admin-naive",
+    "backend-python",
+    "backend-java",
+    "database",
+    "fullstack"
+  ],
+  "enhancements": [],
+  "updatedAt": "2026-12-12"
+}

@@ -1,0 +1,24 @@
+---
+globs: src/api/**,src/services/**,src/http/**
+---
+
+# API / HTTP 规则索引（admin-naive）
+
+`.agents/` 是唯一维护源。本文件只作为 CodeBuddy / Cursor 入口索引，不维护独立 API 规范。
+
+处理 API / HTTP 相关任务时必须读取：
+
+- `.agents/workflows/development.md`
+- `.agents/rules/project-rules.md`
+- `.agents/rules/generated-files-rules-admin.md`
+- `.agents/skills/core/api-skill.md`
+- `.agents/project/api-standard.md`
+- `.agents/rules/high-risk-rules.md`
+- 列表页分页契约：`.agents/skills/admin-table-skill.md` §3
+
+硬性约束：
+
+- 统一使用 `<HTTP_LIB>`（`<HTTP_LAYER>`），禁止新增自封装 request 实例。
+- ID 字段统一 `string`（雪花 ID 防 Number 精度丢失）。
+- UI 字段名 = 接口字段名 = 类型字段名，三者同名。
+- `src/types/` 为生成类型时不手改，改源后重跑生成命令。
