@@ -1,0 +1,514 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Chat Widget Demo</title>
+    <style>
+      body {
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+        margin: 0;
+        padding: 20px;
+        background: #f5f5f5;
+      }
+
+      .demo-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        background: white;
+        padding: 40px;
+        border-radius: 8px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      }
+
+      h1 {
+        text-align: center;
+        color: #333;
+        margin-bottom: 40px;
+      }
+
+      .demo-section {
+        margin-bottom: 40px;
+        padding: 20px;
+        border: 1px solid #e0e0e0;
+        border-radius: 8px;
+      }
+
+      .demo-title {
+        font-size: 18px;
+        font-weight: 600;
+        margin-bottom: 15px;
+        color: #007bff;
+      }
+
+      .demo-description {
+        color: #666;
+        margin-bottom: 20px;
+        line-height: 1.6;
+      }
+
+      .config-form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 15px;
+        margin-bottom: 20px;
+      }
+
+      .form-group {
+        display: flex;
+        flex-direction: column;
+      }
+
+      .form-group label {
+        font-weight: 500;
+        margin-bottom: 5px;
+        color: #333;
+      }
+
+      .form-group input,
+      .form-group select,
+      .form-group textarea {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+
+      .form-group textarea {
+        resize: vertical;
+        min-height: 60px;
+      }
+
+      .demo-buttons {
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        padding: 10px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 500;
+        transition: background-color 0.2s;
+      }
+
+      .btn-primary {
+        background: #007bff;
+        color: white;
+      }
+
+      .btn-primary:hover {
+        background: #0056b3;
+      }
+
+      .btn-secondary {
+        background: #6c757d;
+        color: white;
+      }
+
+      .btn-secondary:hover {
+        background: #545b62;
+      }
+
+      .btn-danger {
+        background: #dc3545;
+        color: white;
+      }
+
+      .btn-danger:hover {
+        background: #c82333;
+      }
+
+      .status-message {
+        margin-top: 15px;
+        padding: 10px;
+        border-radius: 4px;
+        font-size: 14px;
+      }
+
+      .status-success {
+        background: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+      }
+
+      .status-error {
+        background: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+      }
+
+      .status-info {
+        background: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="demo-container">
+      <h1>AI Chat Widget 演示</h1>
+
+      <div class="demo-section">
+        <div class="demo-title">基础配置</div>
+        <div class="demo-description">配置AI聊天插件的基本参数，包括API端点、主题、语言等。</div>
+
+        <div class="config-form">
+          <div class="form-group">
+            <label for="apiEndpoint">API端点</label>
+            <input type="text" id="apiEndpoint" value="http://localhost:3000" placeholder="API服务器地址" />
+          </div>
+
+          <div class="form-group">
+            <label for="apiKey">API密钥 (可选)</label>
+            <input type="text" id="apiKey" placeholder="Bearer token" />
+          </div>
+
+          <div class="form-group">
+            <label for="language">语言</label>
+            <select id="language">
+              <option value="auto">自动检测</option>
+              <option value="zh" selected>中文</option>
+              <option value="en">英文</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="theme">主题</label>
+            <select id="theme">
+              <option value="auto">自动</option>
+              <option value="light">浅色</option>
+              <option value="dark">深色</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="position">位置</label>
+            <select id="position">
+              <option value="bottom-right" selected>右下角</option>
+              <option value="bottom-left">左下角</option>
+              <option value="top-right">右上角</option>
+              <option value="top-left">左上角</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="width">宽度 (px)</label>
+            <input type="number" id="width" value="380" min="300" max="600" />
+          </div>
+
+          <div class="form-group">
+            <label for="height">高度 (px)</label>
+            <input type="number" id="height" value="600" min="400" max="800" />
+          </div>
+
+          <div class="form-group">
+            <label for="placeholder">输入提示</label>
+            <input type="text" id="placeholder" placeholder="请输入您的问题..." />
+          </div>
+
+          <div class="form-group">
+            <label for="welcomeMessage">欢迎消息</label>
+            <input type="text" id="welcomeMessage" placeholder="您好！我是AI助手" />
+          </div>
+
+          <div class="form-group">
+            <label for="contactHumanUrl">联系人工链接</label>
+            <input type="text" id="contactHumanUrl" placeholder="https://example.com/support" />
+          </div>
+
+          <div class="form-group">
+            <label for="contactHumanText">联系人工文本</label>
+            <input type="text" id="contactHumanText" value="联系人工客服" />
+          </div>
+        </div>
+
+        <div style="margin-bottom: 20px">
+          <label style="display: flex; align-items: center; gap: 8px">
+            <input type="checkbox" id="showSources" checked />
+            <span for="showSources">显示来源</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; margin-left: 20px">
+            <input type="checkbox" id="showTimestamp" checked />
+            <span for="showTimestamp">显示时间戳</span>
+          </label>
+          <label style="display: flex; align-items: center; gap: 8px; margin-left: 20px">
+            <input type="checkbox" id="autoOpen" />
+            <span for="autoOpen">自动打开</span>
+          </label>
+        </div>
+
+        <div class="demo-buttons">
+          <button class="btn btn-primary" onclick="createWidget()">创建/更新插件</button>
+          <button class="btn btn-secondary" onclick="toggleWidget()">切换显示状态</button>
+          <button class="btn btn-danger" onclick="removeWidget()">移除插件</button>
+        </div>
+
+        <div id="statusMessage"></div>
+      </div>
+
+      <div class="demo-section">
+        <div class="demo-title">预设配置</div>
+        <div class="demo-description">使用预设配置快速测试不同场景。</div>
+
+        <div class="demo-buttons">
+          <button class="btn btn-secondary" onclick="applyPreset('basic')">基础配置</button>
+          <button class="btn btn-secondary" onclick="applyPreset('advanced')">高级配置</button>
+          <button class="btn btn-secondary" onclick="applyPreset('english')">英文模式</button>
+          <button class="btn btn-secondary" onclick="applyPreset('dark')">深色主题</button>
+        </div>
+      </div>
+
+      <div class="demo-section">
+        <div class="demo-title">JavaScript API</div>
+        <div class="demo-description">通过JavaScript API控制插件行为。</div>
+
+        <div class="demo-buttons">
+          <button class="btn btn-primary" onclick="sendMessage()">发送测试消息</button>
+          <button class="btn btn-primary" onclick="openWidget()">打开插件</button>
+          <button class="btn btn-primary" onclick="closeWidget()">关闭插件</button>
+          <button class="btn btn-secondary" onclick="getMessages()">获取消息历史</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 加载AI Chat Widget -->
+    <script src="./dist/ai-chat-widget.umd.js"></script>
+
+    <script>
+      let currentWidget = null;
+
+      // 预设配置
+      const presets = {
+        basic: {
+          apiEndpoint: 'http://localhost:3000',
+          language: 'zh',
+          theme: 'auto',
+          position: 'bottom-right',
+          width: 380,
+          height: 600,
+          welcomeMessage: '您好！我是AI助手，有什么可以帮助您的吗？',
+          showSources: true,
+          showTimestamp: true,
+          autoOpen: false,
+          suggestions: ['主要功能有哪些？', '如何开始使用？', '价格方案是什么？']
+        },
+        advanced: {
+          apiEndpoint: 'http://localhost:3000',
+          apiKey: 'your-api-key-here',
+          language: 'zh',
+          theme: 'auto',
+          position: 'bottom-right',
+          width: 450,
+          height: 700,
+          placeholder: '请描述您的问题，我会尽力帮助您...',
+          welcomeMessage: '欢迎使用AI智能助手！我可以回答问题、提供信息和建议。',
+          showSources: true,
+          showTimestamp: true,
+          autoOpen: true,
+          maxMessages: 100,
+          contactHumanUrl: 'https://example.com/support',
+          contactHumanText: '联系专业客服',
+          suggestions: ['介绍一下你的功能', '帮我制定一个学习计划', '推荐一些学习资源', '如何联系技术支持？']
+        },
+        english: {
+          apiEndpoint: 'http://localhost:3000',
+          language: 'en',
+          theme: 'light',
+          position: 'bottom-right',
+          width: 400,
+          height: 650,
+          welcomeMessage: 'Hello! I am an AI assistant. How can I help you today?',
+          showSources: true,
+          showTimestamp: true,
+          autoOpen: false,
+          suggestions: ['What are your main features?', 'How do I get started?', 'What are the pricing plans?']
+        },
+        dark: {
+          apiEndpoint: 'http://localhost:3000',
+          language: 'zh',
+          theme: 'dark',
+          position: 'bottom-left',
+          width: 380,
+          height: 600,
+          welcomeMessage: '晚上好！我是您的AI助手，有什么可以帮您的吗？',
+          showSources: true,
+          showTimestamp: false,
+          autoOpen: false
+        }
+      };
+
+      // 获取表单配置
+      function getFormConfig() {
+        return {
+          apiEndpoint: document.getElementById('apiEndpoint').value.trim(),
+          apiKey: document.getElementById('apiKey').value.trim() || undefined,
+          language: document.getElementById('language').value,
+          theme: document.getElementById('theme').value,
+          position: document.getElementById('position').value,
+          width: parseInt(document.getElementById('width').value) || 380,
+          height: parseInt(document.getElementById('height').value) || 600,
+          placeholder: document.getElementById('placeholder').value.trim() || undefined,
+          welcomeMessage: document.getElementById('welcomeMessage').value.trim() || undefined,
+          contactHumanUrl: document.getElementById('contactHumanUrl').value.trim() || undefined,
+          contactHumanText: document.getElementById('contactHumanText').value.trim() || undefined,
+          showSources: document.getElementById('showSources').checked,
+          showTimestamp: document.getElementById('showTimestamp').checked,
+          autoOpen: document.getElementById('autoOpen').checked,
+          maxMessages: 50
+        };
+      }
+
+      // 设置表单配置
+      function setFormConfig(config) {
+        document.getElementById('apiEndpoint').value = config.apiEndpoint || '';
+        document.getElementById('apiKey').value = config.apiKey || '';
+        document.getElementById('language').value = config.language || 'zh';
+        document.getElementById('theme').value = config.theme || 'auto';
+        document.getElementById('position').value = config.position || 'bottom-right';
+        document.getElementById('width').value = config.width || 380;
+        document.getElementById('height').value = config.height || 600;
+        document.getElementById('placeholder').value = config.placeholder || '';
+        document.getElementById('welcomeMessage').value = config.welcomeMessage || '';
+        document.getElementById('contactHumanUrl').value = config.contactHumanUrl || '';
+        document.getElementById('contactHumanText').value = config.contactHumanText || '';
+        document.getElementById('showSources').checked = config.showSources !== false;
+        document.getElementById('showTimestamp').checked = config.showTimestamp !== false;
+        document.getElementById('autoOpen').checked = config.autoOpen || false;
+      }
+
+      // 显示状态消息
+      function showStatus(message, type = 'info') {
+        const statusDiv = document.getElementById('statusMessage');
+        statusDiv.className = `status-message status-${type}`;
+        statusDiv.textContent = message;
+        statusDiv.style.display = 'block';
+
+        setTimeout(() => {
+          statusDiv.style.display = 'none';
+        }, 5000);
+      }
+
+      // 创建插件
+      function createWidget() {
+        try {
+          // 移除现有插件
+          if (currentWidget) {
+            currentWidget.remove();
+            currentWidget = null;
+          }
+
+          const config = getFormConfig();
+          currentWidget = window.AIChatWidget.install({
+            config: config
+          });
+
+          showStatus('插件创建成功！', 'success');
+
+          // 监听事件
+          window.addEventListener('open', () => {
+            console.log('插件已打开');
+          });
+
+          window.addEventListener('close', () => {
+            console.log('插件已关闭');
+          });
+
+          window.addEventListener('message', event => {
+            console.log('收到消息:', event.detail);
+          });
+
+          window.addEventListener('response', event => {
+            console.log('收到回复:', event.detail);
+          });
+
+          window.addEventListener('error', event => {
+            console.error('插件错误:', event.detail);
+            showStatus(`插件错误: ${event.detail.message}`, 'error');
+          });
+        } catch (error) {
+          console.error('创建插件失败:', error);
+          showStatus(`创建插件失败: ${error.message}`, 'error');
+        }
+      }
+
+      // 切换插件显示状态
+      function toggleWidget() {
+        if (currentWidget) {
+          currentWidget.toggleChat();
+        } else {
+          showStatus('请先创建插件', 'error');
+        }
+      }
+
+      // 移除插件
+      function removeWidget() {
+        if (currentWidget) {
+          currentWidget.remove();
+          currentWidget = null;
+          showStatus('插件已移除', 'info');
+        } else {
+          showStatus('没有插件需要移除', 'info');
+        }
+      }
+
+      // 应用预设配置
+      function applyPreset(presetName) {
+        const preset = presets[presetName];
+        if (preset) {
+          setFormConfig(preset);
+          showStatus(`已应用预设配置: ${presetName}`, 'success');
+        }
+      }
+
+      // JavaScript API 示例
+      function sendMessage() {
+        if (currentWidget) {
+          currentWidget.sendMessage('这是一条测试消息，请回复我。');
+          showStatus('已发送测试消息', 'info');
+        } else {
+          showStatus('请先创建插件', 'error');
+        }
+      }
+
+      function openWidget() {
+        if (currentWidget) {
+          currentWidget.toggleChat(); // 打开
+          showStatus('插件已打开', 'info');
+        } else {
+          showStatus('请先创建插件', 'error');
+        }
+      }
+
+      function closeWidget() {
+        if (currentWidget) {
+          currentWidget.toggleChat(); // 关闭
+          showStatus('插件已关闭', 'info');
+        } else {
+          showStatus('请先创建插件', 'error');
+        }
+      }
+
+      function getMessages() {
+        if (currentWidget) {
+          const messages = currentWidget.messages;
+          console.log('消息历史:', messages);
+          showStatus(`共有 ${messages.length} 条消息，请查看控制台`, 'info');
+        } else {
+          showStatus('请先创建插件', 'error');
+        }
+      }
+
+      // 页面加载完成后自动创建基础插件
+      document.addEventListener('DOMContentLoaded', function () {
+        applyPreset('basic');
+        setTimeout(() => {
+          createWidget();
+        }, 1000);
+      });
+    </script>
+  </body>
+</html>

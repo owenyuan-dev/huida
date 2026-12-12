@@ -1,7 +1,7 @@
 [project]
-name = "kb-qa-mcp-server"
-version = "0.1.0"
-description = "独立业务工具 MCP Server（Streamable HTTP）：对接 kb-qa-rag 同库订单、库存与退款草稿"
+name = "huida-mcp-server"
+version = "2.0.0"
+description = "Huida（慧答）独立业务工具 MCP Server（Streamable HTTP）：对接订单、库存与退款审批草稿"
 requires-python = ">=3.11"
 dependencies = [
     "mcp>=1.3",

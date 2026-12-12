@@ -1,0 +1,26 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "jsx": "preserve",
+    "target": "ESNext",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["vite/client", "node"],
+    "baseUrl": ".",
+    "paths": {
+      "@huida/common/*": ["../common/src/*"],
+      "@huida/common": ["../common/src/index.ts"]
+    },
+    "rootDir": ".."
+  },
+  "include": [
+    "src/**/*.ts", 
+    "src/**/*.d.ts", 
+    "src/**/*.tsx", 
+    "src/**/*.vue",
+    "../common/src/**/*.ts",
+    "../common/src/**/*.vue"
+  ],
+  "exclude": ["node_modules", "dist"]
+}

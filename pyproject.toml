@@ -1,7 +1,7 @@
 [project]
-name = "kb-qa-rag"
-version = "0.3.0"
-description = "企业级一体化 AI 知识库与业务智能体平台（Hybrid RAG + Text2SQL + MCP + LangGraph HITL）"
+name = "huida"
+version = "2.0.0"
+description = "Huida（慧答）— 企业级可嵌入 AI 知识库与业务副驾驶平台（Hybrid RAG + Text2SQL + MCP + LangGraph HITL）"
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",

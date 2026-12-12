@@ -18,7 +18,7 @@ DATABASE_URL = os.getenv(
     "postgresql://kbqa:kbqa_dev_only@127.0.0.1:5433/kbqa",
 )
 
-mcp = FastMCP("kb-qa-biz-tools", host="127.0.0.1", port=int(os.getenv("MCP_PORT", "8020")))
+mcp = FastMCP("huida-biz-tools", host="127.0.0.1", port=int(os.getenv("MCP_PORT", "8020")))
 
 
 @mcp.tool()
