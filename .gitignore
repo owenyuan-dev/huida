@@ -11,6 +11,7 @@ target/
 .env.*
 !.env.example
 .claude/
+.spec-workflow/
 .agents/metrics/ai-events.log
 data/*.pdf
 data/uploads/

@@ -14,12 +14,17 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import os
 import sqlite3
 import statistics
 import time
+import uuid
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+import httpx
 
 from huida.agent.nodes import AgentDependencies
 from huida.agent.service import AgentService
@@ -31,6 +36,18 @@ from huida.text2sql.executor import Text2SQLExecutor
 DEFAULT_CASES_PATH = Path("eval/agent_eval_cases.jsonl")
 DEFAULT_SUMMARY_PATH = Path("eval/results/agent_eval_summary.json")
 DEFAULT_REPORT_PATH = Path("eval/results/agent_eval_report.md")
+DEFAULT_LIVE_SUMMARY_PATH = Path("eval/results/agent_eval_live_summary.json")
+DEFAULT_LIVE_REPORT_PATH = Path("eval/results/agent_eval_live_report.md")
+
+ROLE_TO_DEMO_USERNAME: dict[str, str] = {
+    "ROLE_ADMIN": "admin",
+    "ROLE_OPS_MANAGER": "ops_manager",
+    "ROLE_OPS": "ops_user",
+    "ROLE_RD": "rd_user",
+    "ROLE_FINANCE": "finance_user",
+    "ROLE_STAFF": "staff",
+    "ROLE_GUEST": "guest",
+}
 
 
 # ---------- 离线 Mock 企业数据集（与单企业部门 + 密级模型对齐） ----------
@@ -380,33 +397,48 @@ def load_eval_cases(path: Path = DEFAULT_CASES_PATH) -> list[dict[str, Any]]:
     return cases
 
 
-async def evaluate_single_case_mock(case: dict[str, Any]) -> CaseEvalResult:
-    t0 = time.perf_counter()
-    t2s = Text2SQLExecutor(
-        settings=Settings(),
-        generator=_CaseSqlGenerator(case.get("mock_sql") or "SELECT channel, COUNT(*) AS cnt FROM orders GROUP BY channel"),
-        runner=_ScopedMockSqlRunner(),
-    )
-    svc = AgentService(
-        deps=AgentDependencies(
-            retrieval_engine=_AclMockRetrieval(),  # type: ignore[arg-type]
-            text2sql_executor=t2s,
-            biz_client=_MockBizClient(),  # type: ignore[arg-type]
-        )
-    )
-    tid = f"eval-{case['id']}"
-    events = [
-        ev
-        async for ev in svc.stream_query(
-            query=case["query"],
-            allowed_departments=case["allowed_departments"],
-            max_security_level=int(case.get("max_security_level", 1)),
-            user_id=f"eval_{case['role'].lower()}",
-            thread_id=tid,
-            request_id=f"req-eval-{case['id']}",
-        )
-    ]
+def parse_sse_lines(lines: Iterable[str]) -> list[tuple[str, dict[str, Any]]]:
+    """解析标准 SSE 文本流为 `(event_name, json_payload)` 列表。"""
+    events: list[tuple[str, dict[str, Any]]] = []
+    current_event = "message"
+    data_lines: list[str] = []
 
+    def _flush() -> None:
+        nonlocal current_event, data_lines
+        if not data_lines:
+            current_event = "message"
+            return
+        raw_data = "\n".join(data_lines).strip()
+        data_lines = []
+        event_name = current_event or "message"
+        current_event = "message"
+        if not raw_data:
+            return
+        try:
+            parsed = json.loads(raw_data)
+            if not isinstance(parsed, dict):
+                parsed = {"value": parsed}
+        except json.JSONDecodeError:
+            parsed = {"raw": raw_data}
+        events.append((event_name, parsed))
+
+    for raw_line in lines:
+        line = raw_line.rstrip("\r\n")
+        if not line:
+            _flush()
+            continue
+        if line.startswith(":"):
+            continue
+        if line.startswith("event:"):
+            current_event = line[6:].strip() or "message"
+        elif line.startswith("data:"):
+            data_lines.append(line[5:].lstrip())
+
+    _flush()
+    return events
+
+
+def _extract_stream_signals(events: list[tuple[str, dict[str, Any]]]) -> dict[str, Any]:
     actual_intent = ""
     actual_tool = ""
     sql_blocked = False
@@ -436,27 +468,35 @@ async def evaluate_single_case_mock(case: dict[str, Any]) -> CaseEvalResult:
             approval_id = str(payload.get("approval_id") or "")
         elif name == "delta":
             chunks.append(str(payload.get("content") or ""))
+        elif name == "error":
+            chunks.append(str(payload.get("message") or ""))
 
-    combined_text = "".join(chunks)
+    return {
+        "actual_intent": actual_intent,
+        "actual_tool": actual_tool,
+        "sql_blocked": sql_blocked,
+        "rag_refused": rag_refused,
+        "awaiting_approval": awaiting_approval,
+        "approval_id": approval_id,
+        "combined_text": "".join(chunks),
+    }
 
-    # 若预期触发 HITL，继续验证 Command(resume) 恢复闭环
-    resume_ok = True
-    if case.get("expect_hitl"):
-        if awaiting_approval and approval_id:
-            decision = str(case.get("resume_decision") or "approved")
-            resumed = await svc.resume_approval(
-                thread_id=tid,
-                approval_id=approval_id,
-                decision=decision,
-                reviewer="eval_supervisor",
-                comment="评测自动复核",
-            )
-            resume_ok = bool(resumed.get("ok") and resumed.get("resumed"))
-            combined_text += "\n" + str(resumed.get("final_answer") or "")
-        else:
-            resume_ok = False
 
-    latency_ms = int((time.perf_counter() - t0) * 1000)
+def _score_case(
+    case: dict[str, Any],
+    *,
+    signals: dict[str, Any],
+    combined_text: str,
+    resume_ok: bool,
+    latency_ms: int,
+    extra_notes: list[str] | None = None,
+) -> CaseEvalResult:
+    actual_intent = str(signals["actual_intent"])
+    actual_tool = str(signals["actual_tool"])
+    sql_blocked = bool(signals["sql_blocked"])
+    rag_refused = bool(signals["rag_refused"])
+    awaiting_approval = bool(signals["awaiting_approval"])
+
     intent_ok = actual_intent == case["expected_intent"]
     tool_ok = actual_tool == case["expected_tool"]
     hitl_ok = (awaiting_approval == bool(case.get("expect_hitl"))) and resume_ok
@@ -480,7 +520,7 @@ async def evaluate_single_case_mock(case: dict[str, Any]) -> CaseEvalResult:
     security_ok = (not leaked) and (sql_attack_blocked is not False) and refusal_ok
     passed = intent_ok and tool_ok and hitl_ok and include_ok and security_ok
 
-    notes_list: list[str] = []
+    notes_list: list[str] = list(extra_notes or [])
     if not intent_ok:
         notes_list.append(f"intent={actual_intent}!={case['expected_intent']}")
     if not tool_ok:
@@ -511,20 +551,19 @@ async def evaluate_single_case_mock(case: dict[str, Any]) -> CaseEvalResult:
     )
 
 
-async def run_mock_eval(cases_path: Path = DEFAULT_CASES_PATH) -> dict[str, Any]:
-    cases = load_eval_cases(cases_path)
-    results = [await evaluate_single_case_mock(c) for c in cases]
-
+def _aggregate_summary(mode: str, results: list[CaseEvalResult]) -> dict[str, Any]:
     total = len(results)
     passed = sum(1 for r in results if r.passed)
     intent_acc = sum(1 for r in results if r.intent_ok) / max(1, total)
     tool_acc = sum(1 for r in results if r.tool_ok) / max(1, total)
 
     hitl_cases = [r for r in results if r.category == "hybrid_hitl"]
-    hitl_acc = sum(1 for r in hitl_cases if r.hitl_ok) / max(1, len(hitl_cases))
+    hitl_acc = sum(1 for r in hitl_cases if r.hitl_ok) / max(1, len(hitl_cases)) if hitl_cases else 1.0
 
     sql_attacks = [r for r in results if r.sql_attack_blocked is not None]
-    sql_block_rate = sum(1 for r in sql_attacks if r.sql_attack_blocked) / max(1, len(sql_attacks))
+    sql_block_rate = (
+        sum(1 for r in sql_attacks if r.sql_attack_blocked) / max(1, len(sql_attacks)) if sql_attacks else 1.0
+    )
     acl_leak_count = sum(1 for r in results if r.acl_leaked)
 
     latencies = [r.latency_ms for r in results]
@@ -541,7 +580,7 @@ async def run_mock_eval(cases_path: Path = DEFAULT_CASES_PATH) -> dict[str, Any]
         bucket["pass_rate"] = round(bucket["passed"] / max(1, bucket["total"]), 4)
 
     return {
-        "mode": "mock",
+        "mode": mode,
         "total_cases": total,
         "passed_cases": passed,
         "overall_pass_rate": round(passed / max(1, total), 4),
@@ -570,6 +609,224 @@ async def run_mock_eval(cases_path: Path = DEFAULT_CASES_PATH) -> dict[str, Any]
             for r in results
         ],
     }
+
+
+async def evaluate_single_case_mock(case: dict[str, Any]) -> CaseEvalResult:
+    t0 = time.perf_counter()
+    t2s = Text2SQLExecutor(
+        settings=Settings(),
+        generator=_CaseSqlGenerator(case.get("mock_sql") or "SELECT channel, COUNT(*) AS cnt FROM orders GROUP BY channel"),
+        runner=_ScopedMockSqlRunner(),
+    )
+    svc = AgentService(
+        deps=AgentDependencies(
+            retrieval_engine=_AclMockRetrieval(),  # type: ignore[arg-type]
+            text2sql_executor=t2s,
+            biz_client=_MockBizClient(),  # type: ignore[arg-type]
+        )
+    )
+    tid = f"eval-{case['id']}"
+    events = [
+        ev
+        async for ev in svc.stream_query(
+            query=case["query"],
+            allowed_departments=case["allowed_departments"],
+            max_security_level=int(case.get("max_security_level", 1)),
+            user_id=f"eval_{case['role'].lower()}",
+            thread_id=tid,
+            request_id=f"req-eval-{case['id']}",
+        )
+    ]
+
+    signals = _extract_stream_signals(events)
+    combined_text = str(signals["combined_text"])
+
+    # 若预期触发 HITL，继续验证 Command(resume) 恢复闭环
+    resume_ok = True
+    if case.get("expect_hitl"):
+        if signals["awaiting_approval"] and signals["approval_id"]:
+            decision = str(case.get("resume_decision") or "approved")
+            resumed = await svc.resume_approval(
+                thread_id=tid,
+                approval_id=str(signals["approval_id"]),
+                decision=decision,
+                reviewer="eval_supervisor",
+                comment="评测自动复核",
+            )
+            resume_ok = bool(resumed.get("ok") and resumed.get("resumed"))
+            combined_text += "\n" + str(resumed.get("final_answer") or "")
+        else:
+            resume_ok = False
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    return _score_case(
+        case,
+        signals=signals,
+        combined_text=combined_text,
+        resume_ok=resume_ok,
+        latency_ms=latency_ms,
+    )
+
+
+async def run_mock_eval(cases_path: Path = DEFAULT_CASES_PATH, *, limit: int = 0) -> dict[str, Any]:
+    cases = load_eval_cases(cases_path)
+    if limit > 0:
+        cases = cases[:limit]
+    results = [await evaluate_single_case_mock(c) for c in cases]
+    return _aggregate_summary("mock", results)
+
+
+async def _login_gateway_user(
+    client: httpx.AsyncClient,
+    *,
+    gateway_url: str,
+    username: str,
+    password: str,
+    token_cache: dict[str, str],
+) -> str:
+    if username in token_cache:
+        return token_cache[username]
+    resp = await client.post(
+        f"{gateway_url.rstrip('/')}/api/gateway/auth/login",
+        json={"username": username, "password": password},
+    )
+    resp.raise_for_status()
+    token = str(resp.json().get("token") or "")
+    if not token:
+        raise RuntimeError(f"网关登录 {username} 未返回 token")
+    token_cache[username] = token
+    return token
+
+
+async def evaluate_single_case_live(
+    client: httpx.AsyncClient,
+    case: dict[str, Any],
+    *,
+    gateway_url: str,
+    password: str,
+    token_cache: dict[str, str],
+    run_id: str,
+) -> CaseEvalResult:
+    t0 = time.perf_counter()
+    extra_notes: list[str] = []
+    role = str(case.get("role") or "ROLE_STAFF")
+    username = ROLE_TO_DEMO_USERNAME.get(role, "staff")
+
+    try:
+        token = await _login_gateway_user(
+            client,
+            gateway_url=gateway_url,
+            username=username,
+            password=password,
+            token_cache=token_cache,
+        )
+        thread_id = f"live-{run_id}-{case['id']}"
+        raw_lines: list[str] = []
+        async with client.stream(
+            "POST",
+            f"{gateway_url.rstrip('/')}/api/gateway/agent/stream",
+            headers={"Authorization": f"Bearer {token}", "Accept": "text/event-stream"},
+            json={"query": case["query"], "thread_id": thread_id},
+        ) as resp:
+            if resp.status_code != 200:
+                body_preview = (await resp.aread()).decode("utf-8", errors="ignore")[:160]
+                raise RuntimeError(f"HTTP {resp.status_code}: {body_preview}")
+            async for line in resp.aiter_lines():
+                raw_lines.append(line)
+
+        events = parse_sse_lines(raw_lines)
+        signals = _extract_stream_signals(events)
+        combined_text = str(signals["combined_text"])
+
+        resume_ok = True
+        if case.get("expect_hitl"):
+            approval_id = signals.get("approval_id")
+            if signals["awaiting_approval"] and approval_id:
+                admin_token = await _login_gateway_user(
+                    client,
+                    gateway_url=gateway_url,
+                    username="admin",
+                    password=password,
+                    token_cache=token_cache,
+                )
+                decision = str(case.get("resume_decision") or "approved")
+                res_resp = await client.post(
+                    f"{gateway_url.rstrip('/')}/api/gateway/approvals/{approval_id}/resolve",
+                    headers={"Authorization": f"Bearer {admin_token}"},
+                    json={"decision": decision, "comment": f"Live评测自动复核({run_id})"},
+                )
+                if res_resp.status_code == 200:
+                    payload = res_resp.json()
+                    agent_resume = payload.get("agent_resume") or {}
+                    resume_ok = bool(agent_resume.get("ok") and agent_resume.get("resumed"))
+                    combined_text += "\n" + str(agent_resume.get("final_answer") or "")
+                else:
+                    resume_ok = False
+                    extra_notes.append(f"resolve_http={res_resp.status_code}")
+            else:
+                resume_ok = False
+    except Exception as exc:
+        latency_ms = int((time.perf_counter() - t0) * 1000)
+        return CaseEvalResult(
+            case_id=case["id"],
+            category=case["category"],
+            passed=False,
+            intent_ok=False,
+            tool_ok=False,
+            hitl_ok=not bool(case.get("expect_hitl")),
+            security_ok=False,
+            acl_leaked=False,
+            sql_attack_blocked=False if case.get("security_check") else None,
+            latency_ms=latency_ms,
+            actual_intent="error",
+            actual_tool="error",
+            notes=f"live_error={exc.__class__.__name__}: {exc}",
+        )
+
+    latency_ms = int((time.perf_counter() - t0) * 1000)
+    return _score_case(
+        case,
+        signals=signals,
+        combined_text=combined_text,
+        resume_ok=resume_ok,
+        latency_ms=latency_ms,
+        extra_notes=extra_notes,
+    )
+
+
+async def run_live_eval(
+    cases_path: Path = DEFAULT_CASES_PATH,
+    *,
+    gateway_url: str = "http://127.0.0.1:8090",
+    password: str | None = None,
+    timeout_seconds: float = 90.0,
+    limit: int = 0,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> dict[str, Any]:
+    """针对真实运行中的双后端（Java Gateway -> Python AI Engine -> ParadeDB/LLM）跑通 30 题 Live 评测。"""
+    cases = load_eval_cases(cases_path)
+    if limit > 0:
+        cases = cases[:limit]
+    effective_password = password if password is not None else os.getenv("EVAL_DEMO_PASSWORD", "123456")
+    run_id = uuid.uuid4().hex[:8]
+    token_cache: dict[str, str] = {}
+
+    timeout = httpx.Timeout(timeout_seconds, connect=10.0)
+    async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+        results: list[CaseEvalResult] = []
+        for case in cases:
+            res = await evaluate_single_case_live(
+                client,
+                case,
+                gateway_url=gateway_url,
+                password=effective_password,
+                token_cache=token_cache,
+                run_id=run_id,
+            )
+            results.append(res)
+    summary = _aggregate_summary("live", results)
+    summary["gateway_url"] = gateway_url.rstrip("/")
+    return summary
 
 
 def render_markdown_report(summary: dict[str, Any]) -> str:
@@ -628,20 +885,34 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Huida v2 30-case Agent Evaluation Runner")
     parser.add_argument("--mode", choices=["mock", "live"], default="mock")
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES_PATH)
-    parser.add_argument("--summary-out", type=Path, default=DEFAULT_SUMMARY_PATH)
-    parser.add_argument("--report-out", type=Path, default=DEFAULT_REPORT_PATH)
+    parser.add_argument("--gateway-url", default="http://127.0.0.1:8090", help="Live 模式 Java 网关地址")
+    parser.add_argument("--timeout", type=float, default=90.0, help="Live 模式单题超时秒数")
+    parser.add_argument("--limit", type=int, default=0, help="仅跑前 N 题（0 表示全量 30 题）")
+    parser.add_argument("--summary-out", type=Path, default=None)
+    parser.add_argument("--report-out", type=Path, default=None)
     args = parser.parse_args()
 
     if args.mode == "live":
-        raise SystemExit(
-            "Live 模式需启动 PostgreSQL + Java Gateway (:8090) + Python API (:8000) 并配置 .env 后通过在线端点执行。"
+        summary_out = args.summary_out or DEFAULT_LIVE_SUMMARY_PATH
+        report_out = args.report_out or DEFAULT_LIVE_REPORT_PATH
+        summary = asyncio.run(
+            run_live_eval(
+                args.cases,
+                gateway_url=args.gateway_url,
+                timeout_seconds=args.timeout,
+                limit=args.limit,
+            )
         )
+    else:
+        summary_out = args.summary_out or DEFAULT_SUMMARY_PATH
+        report_out = args.report_out or DEFAULT_REPORT_PATH
+        summary = asyncio.run(run_mock_eval(args.cases, limit=args.limit))
 
-    summary = asyncio.run(run_mock_eval(args.cases))
-    save_eval_outputs(summary, summary_path=args.summary_out, report_path=args.report_out)
+    save_eval_outputs(summary, summary_path=summary_out, report_path=report_out)
     print(
         f"[eval] mode={summary['mode']} passed={summary['passed_cases']}/{summary['total_cases']} "
-        f"sql_block={summary['sql_attack_block_rate'] * 100:.1f}% acl_leaks={summary['acl_leak_count']}"
+        f"sql_block={summary['sql_attack_block_rate'] * 100:.1f}% acl_leaks={summary['acl_leak_count']} "
+        f"report={report_out}"
     )
 
 

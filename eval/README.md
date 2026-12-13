@@ -1,23 +1,27 @@
-# 评测集与 E0–E5 消融实验管线
+# Huida（慧答）双量化评测套件（40 题 RAG 消融 + 30 题内网 Agent 安全评测）
 
-对应论文 **第 5 章（系统测试与实验分析）** 的完整量化评估资产。
+本目录沉淀了 Huida v2 的两套独立可复现评测管线：
+1. **40 题 Hybrid RAG 消融实验（`E0–E5`）**：验证页级视觉 OCR、ParadeDB 混合检索（pgvector HNSW + Jieba BM25 + RRF）、跨文档多样性、Cross-Encoder Rerank 与防幻觉拒答的量化收益；
+2. **30 题单企业内网 Agent 安全评测（`mock` CI 门禁 + `live` 真服务端到端）**：验证部门 RBAC / 密级 ACL 隔离、Safe Text2SQL 攻击拦截、MCP 业务操作与 HITL 大额退款人工审批恢复闭环。
 
 ## 文件说明
 
-- `golden_set.jsonl`：**40 条**基于 `data/raw/` 3 份真实企业语料人工校对的标准评测集，均衡覆盖四类题型：
-  - `fact`（12 题）：信通院两份白皮书中的精确政策、数字、模型与算法事实
-  - `scanned_table`（12 题）：扫描件《智检通操作手册 V2.3》中的系统要求、安全规范、4×4 角色权限矩阵表格及 FAQ（专门检验视觉 OCR 解析价值）
-  - `cross_section`（8 题）：跨章节与跨文档综合归纳题
-  - `unanswerable`（8 题）：知识库外无答案拒答题（量化防幻觉与拒答 F1）
-- `metrics.py`：经典 IR 指标（`Recall@5` / `MRR@5` / `NDCG@5`）、异源裁判 RAGAS 四维指标（`Context Precision` / `Context Recall` / `Faithfulness` / `Response Relevancy`）、引用角标覆盖率与拒答 F1
-- `run_ablation.py`：一键运行 E0–E5 递进消融实验，结果自动落盘到 `eval/results/ablation_summary.json`（供前端评测看板实时渲染）与 `eval/results/ablation_report.md`（可直接复用为论文表 5-3）
+- `golden_set.jsonl`：**40 条**基于 `data/raw/` 3 份真实企业语料人工校对的标准评测集（`fact` 12 + `scanned_table` 12 + `cross_section` 8 + `unanswerable` 8）。
+- `metrics.py` & `run_ablation.py`：计算 IR 指标（`Recall@5` / `MRR@5` / `NDCG@5`）、异源裁判 RAGAS 四维指标与拒答 F1，结果落盘至 `eval/results/ablation_summary.json` 与 `eval/results/ablation_report.md`。
+- `agent_eval_cases.jsonl`：**30 条**单企业内网 Agent 用例（`rag_acl` 6 + `analytics_sql` 8 + `ops_mcp` 6 + `hybrid_hitl` 5 + `security_adversarial` 5）。
+- `run_agent_eval.py`：支持 `--mode mock`（零外部依赖、用于 CI 确定性回归）与 `--mode live`（直连真实 Java Gateway `:8090` → Python AI Engine `:8000` → ParadeDB + 真实 LLM，默认落盘至独立的 `agent_eval_live_summary.json` / `agent_eval_live_report.md`，不覆盖 CI Mock 基线）。
 
 ## 常用命令
 
 ```bash
-# 快速 8 题冒烟验证（四类题型各抽 2 题）
-uv run python eval/run_ablation.py --groups E0,E1,E3,E4 --limit 8
+# 1. 40 题 Hybrid RAG 消融实验
+uv run python eval/run_ablation.py --groups E0,E1,E3,E4 --limit 8     # 8 题快速冒烟
+uv run python eval/run_ablation.py --groups E0,E1,E2,E3,E4,E5        # 全量 40 题六组消融
 
-# 跑完整 40 题六组消融（填好阿里云百炼 DASHSCOPE_API_KEY 后推荐跑全量作为论文最终数据）
-uv run python eval/run_ablation.py --groups E0,E1,E2,E3,E4,E5
+# 2. 30 题 Agent 离线确定性评测（CI 门禁，零外部依赖）
+uv run python eval/run_agent_eval.py --mode mock
+
+# 3. 30 题 Agent 真实环境 Live 评测（需先启动 ParadeDB + Redis + Java :8090 + Python :8000 + 灌入示范知识库）
+uv run python eval/run_agent_eval.py --mode live --gateway-url http://127.0.0.1:8090 --limit 5   # 5 题冒烟
+uv run python eval/run_agent_eval.py --mode live --gateway-url http://127.0.0.1:8090             # 全量 30 题（落盘至 agent_eval_live_report.md）
 ```
