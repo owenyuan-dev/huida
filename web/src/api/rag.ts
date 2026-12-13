@@ -1,5 +1,5 @@
 /**
- * kb-qa-rag 后端 API 与 SSE 流式客户端
+ * huida 后端 API 与 SSE 流式客户端
  * 开发期通过 Vite 代理 /rag-api -> http://127.0.0.1:8000
  * 生产期通过 Nginx 反向代理 /rag-api -> backend:8000（或 Phase 2 Spring Boot 网关）
  */
@@ -227,8 +227,8 @@ export interface OptimizationOverviewResponse {
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   try {
-    const adminKey = localStorage.getItem('kbqa_admin_key');
-    const widgetKey = localStorage.getItem('kbqa_widget_key');
+    const adminKey = localStorage.getItem('huida_admin_key');
+    const widgetKey = localStorage.getItem('huida_widget_key');
     if (adminKey) headers['X-Admin-Key'] = adminKey;
     if (widgetKey) headers['X-Widget-Key'] = widgetKey;
   } catch {

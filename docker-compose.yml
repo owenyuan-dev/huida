@@ -1,5 +1,5 @@
 # ============================================================
-# kb-qa-rag 全栈一键私有化 / 云端交付编排（ParadeDB + FastAPI + Vue Nginx）
+# Huida（慧答）全栈一键私有化 / 内网交付编排（ParadeDB + Redis + Java 网关 + Python AI + Vue Nginx）
 # 启动命令：docker compose up -d --build
 # 访问地址：http://127.0.0.1:8088 （Swagger 文档：http://127.0.0.1:8000/docs）
 # ============================================================
@@ -7,27 +7,27 @@
 services:
   paradedb:
     image: paradedb/paradedb:latest
-    container_name: kb-qa-pg
+    container_name: huida-pg
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-kbqa}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kbqa_dev_only}
-      POSTGRES_DB: ${POSTGRES_DB:-kbqa}
+      POSTGRES_USER: ${POSTGRES_USER:-huida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-huida}
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pg_data:/var/lib/postgresql
-      - ./src/kb_qa/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./src/kb_qa/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
+      - ./src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./src/huida/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kbqa} -d ${POSTGRES_DB:-kbqa}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-huida} -d ${POSTGRES_DB:-huida}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: kb-qa-redis
+    container_name: huida-redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"
@@ -43,13 +43,13 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.api
-    container_name: kb-qa-api
+    container_name: huida-api
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      DATABASE_URL: postgresql://${POSTGRES_USER:-kbqa}:${POSTGRES_PASSWORD:-kbqa_dev_only}@paradedb:5432/${POSTGRES_DB:-kbqa}
-      READONLY_DATABASE_URL: postgresql://readonly_analyst:readonly_dev_only@paradedb:5432/${POSTGRES_DB:-kbqa}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:-huida_dev_only}@paradedb:5432/${POSTGRES_DB:-huida}
+      READONLY_DATABASE_URL: postgresql://readonly_analyst:readonly_dev_only@paradedb:5432/${POSTGRES_DB:-huida}
       REDIS_URL: redis://redis:6379/0
     ports:
       - "${API_PORT:-8000}:8000"
@@ -66,7 +66,7 @@ services:
     build:
       context: ./web
       dockerfile: Dockerfile
-    container_name: kb-qa-web
+    container_name: huida-web
     restart: unless-stopped
     ports:
       - "${WEB_PORT:-8088}:80"
@@ -83,7 +83,7 @@ services:
     build:
       context: ./gateway-java
       dockerfile: Dockerfile
-    container_name: kb-qa-gateway
+    container_name: huida-gateway
     restart: unless-stopped
     environment:
       GATEWAY_PORT: 8090

@@ -289,8 +289,8 @@
     feedback?: -1 | 0 | 1;
   }
 
-  const PREFS_KEY = 'kbqa_chat_prefs_v1';
-  const HISTORY_KEY = 'kbqa_chat_history_v1';
+  const PREFS_KEY = 'huida_chat_prefs_v1';
+  const HISTORY_KEY = 'huida_chat_history_v1';
 
   const message = useMessage();
   const md = new MarkdownIt({ html: false, breaks: true, linkify: true });

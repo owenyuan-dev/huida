@@ -11,14 +11,14 @@
         <relativePath/>
     </parent>
 
-    <groupId>com.kbqa</groupId>
-    <artifactId>enterprise-gateway</artifactId>
-    <version>0.2.0</version>
-    <name>kb-qa-enterprise-gateway</name>
-    <description>Phase 2 企业业务治理网关（Spring Boot 3：JWT 鉴权、RBAC 部门知识库权限过滤、审计与 WebClient SSE 透传）</description>
+    <groupId>com.huida</groupId>
+    <artifactId>huida-service</artifactId>
+    <version>2.0.0</version>
+    <name>huida-enterprise-gateway</name>
+    <description>Huida（慧答）单企业私有化业务与安全治理核心（Spring Boot 3：JWT/RBAC、部门/密级权限、Reactive Redis 限流、退款悲观锁与 WebClient SSE 透传）</description>
 
     <properties>
-        <java.version>21</java.version>
+        <java.version>17</java.version>
         <jjwt.version>0.12.6</jjwt.version>
     </properties>
 
@@ -30,6 +30,19 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-data-redis-reactive</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>io.jsonwebtoken</groupId>
@@ -47,6 +60,11 @@
             <artifactId>jjwt-jackson</artifactId>
             <version>${jjwt.version}</version>
             <scope>runtime</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

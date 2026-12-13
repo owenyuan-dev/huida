@@ -1,26 +1,26 @@
 services:
   paradedb:
     image: paradedb/paradedb:latest
-    container_name: kb-qa-pg
+    container_name: huida-pg
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-kbqa}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kbqa_dev_only}
-      POSTGRES_DB: ${POSTGRES_DB:-kbqa}
+      POSTGRES_USER: ${POSTGRES_USER:-huida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-huida}
     ports:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pg_data:/var/lib/postgresql
-      - ../src/kb_qa/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ../src/kb_qa/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
+      - ../src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ../src/huida/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kbqa} -d ${POSTGRES_DB:-kbqa}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-huida} -d ${POSTGRES_DB:-huida}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
   redis:
     image: redis:7-alpine
-    container_name: kb-qa-redis
+    container_name: huida-redis
     restart: unless-stopped
     ports:
       - "${REDIS_PORT:-6379}:6379"

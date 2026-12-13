@@ -8,10 +8,10 @@
 
 ## 核心架构总览
 
-- **AI 核心引擎（`src/kb_qa/`，Python 3.12 + FastAPI）**：
+- **AI 核心引擎（`src/huida/`，Python 3.12 + FastAPI）**：
   - **Hybrid RAG**：ParadeDB 单库（`pgvector` HNSW + Jieba BM25 + RRF + 跨文档多样性 + Cross-Encoder Rerank + 页级智能 OCR + 阈值拒答），已完成 40 题 `E0–E5` 异源 RAGAS 消融实验（`Recall@5 100%`、`Faithfulness 99.6%`）。
-  - **Safe Text2SQL（`src/kb_qa/text2sql/`）**：`sqlglot` AST 只读表白名单校验 + 租户隔离注入 + PostgreSQL `readonly_analyst` 只读角色纵深防御。
-  - **Stateful Multi-Agent & HITL（`src/kb_qa/agent/` + `mcp_server/`）**：LangGraph `AsyncPostgresSaver` 编排 RAG + Text2SQL + Streamable HTTP MCP 业务工具，大额退款等高危写操作自动触发 `interrupt()` 人工审批。
+  - **Safe Text2SQL（`src/huida/text2sql/`）**：`sqlglot` AST 只读表白名单校验 + 部门权限隔离注入 + PostgreSQL `readonly_analyst` 只读角色纵深防御。
+  - **Stateful Multi-Agent & HITL（`src/huida/agent/` + `mcp_server/`）**：LangGraph `AsyncPostgresSaver` 编排 RAG + Text2SQL + Streamable HTTP MCP 业务工具，大额退款等高危写操作自动触发 `interrupt()` 人工审批。
 - **多端交付与生态包（`packages/` + `web/` + `gateway-java/` + `docs-site/`）**：
   - `web/`：Vue 3 + Naive UI 知识库管理后台与 Agent 审批工作台
   - `packages/widget/`：吸收自原 `huida` 的 **Shadow DOM 样式完全隔离** 嵌入式聊天挂件（支持亮/暗双主题、中英双语、UMD `<script>` 一行接入）
@@ -27,8 +27,8 @@
 ```bash
 cp .env.example .env
 docker compose -f infra/docker-compose.yml up -d --wait
-docker exec -i kb-qa-pg psql -U kbqa -d kbqa < src/kb_qa/db/schema.sql
-docker exec -i kb-qa-pg psql -U kbqa -d kbqa < src/kb_qa/db/agent_biz_schema.sql
+docker exec -i huida-pg psql -U huida -d huida < src/huida/db/schema.sql
+docker exec -i huida-pg psql -U huida -d huida < src/huida/db/agent_biz_schema.sql
 
 uv sync --python 3.12
 uv run pytest -v

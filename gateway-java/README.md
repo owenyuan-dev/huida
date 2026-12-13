@@ -1,4 +1,4 @@
-# kb-qa-enterprise-gateway（Phase 2 · Spring Boot 3 企业业务治理网关）
+# huida-service（Spring Boot 3 企业业务与安全治理核心）
 
 基于 **Spring Boot 3 + WebFlux + JJWT** 实现的轻量级企业业务网关，体现企业级 **“Java 业务治理与 Python AI/RAG 算法引擎解耦”** 微服务架构。
 

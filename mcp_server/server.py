@@ -15,7 +15,7 @@ from psycopg.rows import dict_row
 
 DATABASE_URL = os.getenv(
     "DATABASE_URL",
-    "postgresql://kbqa:kbqa_dev_only@127.0.0.1:5433/kbqa",
+    "postgresql://huida:huida_dev_only@127.0.0.1:5433/huida",
 )
 
 mcp = FastMCP("huida-biz-tools", host="127.0.0.1", port=int(os.getenv("MCP_PORT", "8020")))

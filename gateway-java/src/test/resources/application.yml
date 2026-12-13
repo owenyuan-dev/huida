@@ -1,0 +1,18 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:huida_test;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
+    username: sa
+    password: ""
+    driver-class-name: org.h2.Driver
+  sql:
+    init:
+      mode: always
+      schema-locations: classpath:test-schema.sql
+
+gateway:
+  internal-api-token: test-internal-secret-token
+  refund-hitl-threshold-yuan: 200.00
+  rate-limit:
+    redis-enabled: false
+    requests-per-minute: 60
+    burst-capacity: 20

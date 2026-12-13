@@ -8,18 +8,18 @@ import hmac
 import time
 from typing import Any
 
-from kb_qa.channels.base import (
+from huida.channels.base import (
     ChannelMessage,
     CustomerServiceOrchestrator,
     strip_markdown_for_im,
 )
-from kb_qa.channels.douyin import (
+from huida.channels.douyin import (
     parse_doudian_messages,
     parse_douyin_event,
     verify_doudian_signature,
     verify_douyin_signature,
 )
-from kb_qa.channels.ecommerce import (
+from huida.channels.ecommerce import (
     EcommerceCopilotRequest,
     EcommerceWebhookRequest,
     OrderContext,
@@ -27,18 +27,18 @@ from kb_qa.channels.ecommerce import (
     handle_ecommerce_webhook,
     verify_ecommerce_hmac,
 )
-from kb_qa.channels.im_platforms import (
+from huida.channels.im_platforms import (
     parse_dingtalk_message,
     parse_feishu_event,
     verify_dingtalk_signature,
 )
-from kb_qa.channels.wechat_mp import (
+from huida.channels.wechat_mp import (
     build_wechat_text_reply_xml,
     build_wechat_transfer_customer_service_xml,
     parse_wechat_mp_message,
     verify_wechat_mp_signature,
 )
-from kb_qa.channels.wecom import (
+from huida.channels.wecom import (
     decrypt_wecom_message,
     encrypt_wecom_message,
     extract_encrypt_from_xml,
@@ -81,7 +81,7 @@ class _FakeChatService:
 def test_wecom_crypto_roundtrip_and_kf_extraction() -> None:
     aes_key = base64.b64encode(b"0123456789abcdef0123456789abcdef").decode("ascii").rstrip("=")
     corp_id = "ww_test_corp_001"
-    token = "kbqa_wecom_token"
+    token = "huida_wecom_token"
     plain_xml = (
         "<xml>"
         "<ToUserName><![CDATA[ww_test_corp_001]]></ToUserName>"

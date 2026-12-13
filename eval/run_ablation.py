@@ -34,16 +34,16 @@ from eval.metrics import (  # noqa: E402
     has_inline_citation,
     is_answer_refusal,
 )
-from kb_qa.config import get_settings  # noqa: E402
-from kb_qa.db.repository import DatabaseRepository  # noqa: E402
-from kb_qa.generation.chat import ChatService  # noqa: E402
-from kb_qa.ingestion.chunker import ChunkStrategy, chunk_pages  # noqa: E402
-from kb_qa.ingestion.parser import ParsedPage, parse_document  # noqa: E402
-from kb_qa.providers.embedding import EmbeddingProvider  # noqa: E402
-from kb_qa.providers.llm import LLMProvider  # noqa: E402
-from kb_qa.providers.ocr import OCRProvider  # noqa: E402
-from kb_qa.providers.reranker import RerankProvider  # noqa: E402
-from kb_qa.retrieval.engine import RetrievalEngine, RetrievalMode  # noqa: E402
+from huida.config import get_settings  # noqa: E402
+from huida.db.repository import DatabaseRepository  # noqa: E402
+from huida.generation.chat import ChatService  # noqa: E402
+from huida.ingestion.chunker import ChunkStrategy, chunk_pages  # noqa: E402
+from huida.ingestion.parser import ParsedPage, parse_document  # noqa: E402
+from huida.providers.embedding import EmbeddingProvider  # noqa: E402
+from huida.providers.llm import LLMProvider  # noqa: E402
+from huida.providers.ocr import OCRProvider  # noqa: E402
+from huida.providers.reranker import RerankProvider  # noqa: E402
+from huida.retrieval.engine import RetrievalEngine, RetrievalMode  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("eval.ablation")
@@ -487,7 +487,7 @@ def write_markdown_report(summary: dict[str, Any], out_path: Path) -> None:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="运行 kb-qa-rag E0–E5 消融实验并输出 RAGAS 评测报告")
+    parser = argparse.ArgumentParser(description="运行 huida E0–E5 消融实验并输出 RAGAS 评测报告")
     parser.add_argument("--groups", default="E0,E1,E2,E3,E4", help="逗号分隔的实验组，如 E0,E1,E2,E3,E4,E5")
     parser.add_argument("--limit", type=int, default=None, help="抽样评测题数（按四类题型均衡抽取；不填跑全量 40 题）")
     parser.add_argument("--skip-judge", action="store_true", help="跳过 RAGAS 裁判打分（仅测 IR 指标与延迟）")

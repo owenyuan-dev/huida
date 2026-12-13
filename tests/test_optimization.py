@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from unittest.mock import MagicMock
 
-from kb_qa.analytics.optimizer import KnowledgeOptimizer, analyze_logs_and_corpus, normalize_question
-from kb_qa.config import Settings
+from huida.analytics.optimizer import KnowledgeOptimizer, analyze_logs_and_corpus, normalize_question
+from huida.config import Settings
 
 
 def test_normalize_question_strips_context_and_punctuation() -> None:

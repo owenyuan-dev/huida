@@ -26,7 +26,7 @@
       <h1>PC 无框架原生 JS 嵌入式智能客服演示</h1>
       <p>
         本页面为纯静态 HTML（未引入 Vue / React / jQuery），演示通过单文件
-        <code>kb-qa-widget.js</code> 同时实现<strong>右下角悬浮客服球</strong>与<strong>后台侧边栏内嵌（Inline）</strong>双模式，支持 Shadow DOM 样式隔离、拒答转人工事件回调与业务上下文注入。
+        <code>huida-widget.js</code> 同时实现<strong>右下角悬浮客服球</strong>与<strong>后台侧边栏内嵌（Inline）</strong>双模式，支持 Shadow DOM 样式隔离、拒答转人工事件回调与业务上下文注入。
       </p>
     </header>
 
@@ -35,7 +35,7 @@
         <div class="card">
           <h2>方式 1：官网右下角悬浮球（一行 &lt;script&gt; 引入）</h2>
           <pre>&lt;script
-  src="http://127.0.0.1:8088/widget/kb-qa-widget.js"
+  src="http://127.0.0.1:8088/widget/huida-widget.js"
   data-api-base="/rag-api/api/v1"
   data-mode="float"
   data-title="企业知识库智能客服"
@@ -43,10 +43,10 @@
   data-theme="#2080f0"
 &gt;&lt;/script&gt;</pre>
           <div class="btn-row">
-            <button class="demo-btn" onclick="window.KbQaWidget?.ask('智检通系统对服务器和数据库有哪些要求？')">
+            <button class="demo-btn" onclick="window.HuidaWidget?.ask('智检通系统对服务器和数据库有哪些要求？')">
               拉起右下角悬浮球提问
             </button>
-            <button class="demo-btn secondary" onclick="window.KbQaWidget?.ask('明天上海天气怎么样？')">
+            <button class="demo-btn secondary" onclick="window.HuidaWidget?.ask('明天上海天气怎么样？')">
               测试拒答 → 自动触发转人工
             </button>
           </div>
@@ -55,7 +55,7 @@
 
         <div class="card">
           <h2>方式 2：嵌入 ERP / CRM / 客服工作台指定容器（Inline 模式）</h2>
-          <pre>window.KbQaWidget.mount('#inline-slot', {
+          <pre>window.HuidaWidget.mount('#inline-slot', {
   mode: 'inline',
   apiBase: '/rag-api/api/v1',
   title: '坐席知识库 Copilot',
@@ -75,7 +75,7 @@
 
     <!-- 方式 1：一行引入右下角悬浮球 -->
     <script
-      src="/widget/kb-qa-widget.js"
+      src="/widget/huida-widget.js"
       data-api-base="/rag-api/api/v1"
       data-mode="float"
       data-title="企业知识库智能客服"
@@ -91,12 +91,12 @@
           logEl.textContent = '[' + new Date().toLocaleTimeString() + '] ' + msg;
         };
 
-        if (window.KbQaWidget) {
-          window.KbQaWidget.on('handoff', function (detail) {
-            log('捕获转人工事件 (kbqa:handoff): 问题="' + detail.question + '", 原因=' + detail.reason);
+        if (window.HuidaWidget) {
+          window.HuidaWidget.on('handoff', function (detail) {
+            log('捕获转人工事件 (huida:handoff): 问题="' + detail.question + '", 原因=' + detail.reason);
           });
 
-          const inlineWidget = window.KbQaWidget.mount('#inline-slot', {
+          const inlineWidget = window.HuidaWidget.mount('#inline-slot', {
             mode: 'inline',
             apiBase: '/rag-api/api/v1',
             title: '坐席知识库助手（Inline 嵌入）',

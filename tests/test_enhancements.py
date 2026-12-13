@@ -7,12 +7,12 @@ from pathlib import Path
 import docx as python_docx
 import openpyxl
 
-from kb_qa.config import Settings
-from kb_qa.db.repository import CandidateChunk
-from kb_qa.generation.chat import ChatService
-from kb_qa.ingestion.parser import ParsedPage, inherit_cross_page_table_headers, parse_document
-from kb_qa.retrieval.engine import RetrievalDebugTrace, rrf_fuse_lists
-from kb_qa.retrieval.query_rewriter import needs_query_rewrite, rewrite_and_decompose_query
+from huida.config import Settings
+from huida.db.repository import CandidateChunk
+from huida.generation.chat import ChatService
+from huida.ingestion.parser import ParsedPage, inherit_cross_page_table_headers, parse_document
+from huida.retrieval.engine import RetrievalDebugTrace, rrf_fuse_lists
+from huida.retrieval.query_rewriter import needs_query_rewrite, rewrite_and_decompose_query
 
 
 def test_cross_page_table_header_inheritance() -> None:

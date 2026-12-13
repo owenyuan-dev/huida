@@ -7,18 +7,18 @@ from unittest.mock import MagicMock
 import pytest
 from fastapi.testclient import TestClient
 
-from kb_qa.api.main import create_app, state
-from kb_qa.channels.base import ChannelSessionMemory
-from kb_qa.channels.wechat_mp import build_wechat_text_reply_xml, build_wechat_transfer_customer_service_xml
-from kb_qa.channels.wecom import _pkcs7_unpad
-from kb_qa.config import Settings, get_settings
-from kb_qa.db.repository import CandidateChunk
-from kb_qa.generation.chat import ChatService, build_citation_context
-from kb_qa.ingestion.chunker import split_markdown_aware
-from kb_qa.ingestion.parser import normalize_chinese_headings
-from kb_qa.providers.embedding import EmbeddingProvider
-from kb_qa.providers.retry import retry_on_transient
-from kb_qa.retrieval.engine import RetrievalDebugTrace, diversify_by_document
+from huida.api.main import create_app, state
+from huida.channels.base import ChannelSessionMemory
+from huida.channels.wechat_mp import build_wechat_text_reply_xml, build_wechat_transfer_customer_service_xml
+from huida.channels.wecom import _pkcs7_unpad
+from huida.config import Settings, get_settings
+from huida.db.repository import CandidateChunk
+from huida.generation.chat import ChatService, build_citation_context
+from huida.ingestion.chunker import split_markdown_aware
+from huida.ingestion.parser import normalize_chinese_headings
+from huida.providers.embedding import EmbeddingProvider
+from huida.providers.retry import retry_on_transient
+from huida.retrieval.engine import RetrievalDebugTrace, diversify_by_document
 
 
 def test_retry_on_transient_retries_rate_limit_and_fails_fast_on_400() -> None:

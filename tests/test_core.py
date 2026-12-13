@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-from kb_qa.db.repository import CandidateChunk
-from kb_qa.generation.chat import build_citation_context, build_qa_messages
-from kb_qa.ingestion.chunker import chunk_pages, recursive_split_text
-from kb_qa.ingestion.parser import (
+from huida.db.repository import CandidateChunk
+from huida.generation.chat import build_citation_context, build_qa_messages
+from huida.ingestion.chunker import chunk_pages, recursive_split_text
+from huida.ingestion.parser import (
     ParsedPage,
     normalize_chinese_headings,
     should_route_page_to_ocr,
     strip_repeated_headers_footers,
 )
-from kb_qa.retrieval.engine import diversify_by_document, rrf_fuse
+from huida.retrieval.engine import diversify_by_document, rrf_fuse
 
 
 def test_recursive_split_respects_size_and_overlap() -> None:

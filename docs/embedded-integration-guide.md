@@ -8,14 +8,14 @@
 
 | 业务渠道 | 推荐接入形态 | 仓库产物 / 接口路径 | 核心特性 |
 | :--- | :--- | :--- | :--- |
-| **PC 官网 / 老旧业务系统（jQuery/PHP/JSP/Vue/React）** | **无框架原生 JS 插件**（Shadow DOM 隔离，零依赖） | [kb-qa-widget.js](file:///home/yosan/projects/kb-qa-rag/web/public/widget/kb-qa-widget.js)<br>[demo.html](file:///home/yosan/projects/kb-qa-rag/web/public/widget/demo.html) | 支持 `float` 悬浮球 + `inline` 容器内嵌双模式、`window.KbQaWidget.mount()` 动态挂载、SSE 流式与同步降级、拒答自动转人工回调 |
-| **微信 / 抖音 / 支付宝小程序 · App · H5** | **标准 `uni_modules` 插件包**（`easycom` 免引入） | [packages/uni_modules/kb-qa-chat/](file:///home/yosan/projects/kb-qa-rag/packages/uni_modules/kb-qa-chat/readme.md)<br>[@kb-qa-rag/sdk](file:///home/yosan/projects/kb-qa-rag/packages/sdk/src/index.ts) | 拖入 `uni_modules/` 即用；支持 `float`/`inline`、`enableChunked` 流式自动降级、微信小程序 `open-type="contact"` 原生转人工 |
-| **企业微信（内部员工助手 / 外部微信客服 KF）** | **官方加密回调 + `sync_msg` 拉取 + 原生转人工** | [wecom.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/wecom.py)<br>`GET/POST /api/v1/channels/wecom/callback` | 完整实现 SHA1 + AES-256-CBC 加解密、5 秒回执 `success`、微信客服游标拉取 `sync_msg` 与拒答自动调用 `kf/service_state/trans` 转人工坐席 |
-| **微信小程序客服 / 微信公众号客服** | **微信消息推送回调（JSON/XML 双兼容）** | [wechat_mp.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/wechat_mp.py)<br>`GET/POST /api/v1/channels/wechat-mp/callback` | 支持 SHA1 验签、主动 `message/custom/send` 回复，拒答/客诉时自动返回官方 `transfer_customer_service` XML 无缝转接微信人工客服 |
-| **抖音（企业号私信 / 抖音小程序客服）** | **抖音开放平台 Webhook + 私信主动回复** | [douyin.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/douyin.py)<br>`POST /api/v1/channels/douyin/webhook` | 支持 `X-Douyin-Signature` SHA1 验签、`verify_webhook` challenge 握手、幂等去重与 IM 纯文本清洗 |
-| **抖店飞鸽开放平台** | **抖店消息推送 Webhook（批量消息 + 探活）** | [douyin.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/douyin.py)<br>`POST /api/v1/channels/doudian/webhook` | 支持 `event-sign` MD5 验签、自动处理 `tag="0"` 探活、解析商品/订单摘要辅助 RAG 问答 |
-| **电商客服（淘宝千牛 / 京东咚咚 / 拼多多 / 有赞 / Shopify）** | **全自动 Webhook + 坐席 Copilot 辅助双模式** | [ecommerce.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/ecommerce.py)<br>`POST /api/v1/channels/ecommerce/webhook`<br>`POST /api/v1/channels/ecommerce/copilot` | 支持传入 `order_context`（商品/SKU/订单/物流），自动识别客诉/退货纠纷或知识库拒答返回 `handoff_to_human`；Copilot 模式嵌在坐席右侧零封号风险 |
-| **飞书 / 钉钉企业客服机器人** | **事件订阅 / Outgoing Webhook** | [im_platforms.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/im_platforms.py)<br>`POST /api/v1/channels/feishu/webhook`<br>`POST /api/v1/channels/dingtalk/webhook` | 飞书 `url_verification` 握手 + `@机器人` 清洗 + 异步回复；钉钉 HMAC-SHA256 验签 + Markdown 卡片直出 |
+| **PC 官网 / 老旧业务系统（jQuery/PHP/JSP/Vue/React）** | **无框架原生 JS 插件**（Shadow DOM 隔离，零依赖） | [huida-widget.js](../web/public/widget/huida-widget.js)<br>[demo.html](../web/public/widget/demo.html) | 支持 `float` 悬浮球 + `inline` 容器内嵌双模式、`window.HuidaWidget.mount()` 动态挂载、SSE 流式与同步降级、拒答自动转人工回调 |
+| **微信 / 抖音 / 支付宝小程序 · App · H5** | **标准 `uni_modules` 插件包**（`easycom` 免引入） | [packages/uni_modules/huida-chat/](../packages/uni_modules/huida-chat/readme.md)<br>[@huida/sdk](../packages/sdk/src/index.ts) | 拖入 `uni_modules/` 即用；支持 `float`/`inline`、`enableChunked` 流式自动降级、微信小程序 `open-type="contact"` 原生转人工 |
+| **企业微信（内部员工助手 / 外部微信客服 KF）** | **官方加密回调 + `sync_msg` 拉取 + 原生转人工** | [wecom.py](../src/huida/channels/wecom.py)<br>`GET/POST /api/v1/channels/wecom/callback` | 完整实现 SHA1 + AES-256-CBC 加解密、5 秒回执 `success`、微信客服游标拉取 `sync_msg` 与拒答自动调用 `kf/service_state/trans` 转人工坐席 |
+| **微信小程序客服 / 微信公众号客服** | **微信消息推送回调（JSON/XML 双兼容）** | [wechat_mp.py](../src/huida/channels/wechat_mp.py)<br>`GET/POST /api/v1/channels/wechat-mp/callback` | 支持 SHA1 验签、主动 `message/custom/send` 回复，拒答/客诉时自动返回官方 `transfer_customer_service` XML 无缝转接微信人工客服 |
+| **抖音（企业号私信 / 抖音小程序客服）** | **抖音开放平台 Webhook + 私信主动回复** | [douyin.py](../src/huida/channels/douyin.py)<br>`POST /api/v1/channels/douyin/webhook` | 支持 `X-Douyin-Signature` SHA1 验签、`verify_webhook` challenge 握手、幂等去重与 IM 纯文本清洗 |
+| **抖店飞鸽开放平台** | **抖店消息推送 Webhook（批量消息 + 探活）** | [douyin.py](../src/huida/channels/douyin.py)<br>`POST /api/v1/channels/doudian/webhook` | 支持 `event-sign` MD5 验签、自动处理 `tag="0"` 探活、解析商品/订单摘要辅助 RAG 问答 |
+| **电商客服（淘宝千牛 / 京东咚咚 / 拼多多 / 有赞 / Shopify）** | **全自动 Webhook + 坐席 Copilot 辅助双模式** | [ecommerce.py](../src/huida/channels/ecommerce.py)<br>`POST /api/v1/channels/ecommerce/webhook`<br>`POST /api/v1/channels/ecommerce/copilot` | 支持传入 `order_context`（商品/SKU/订单/物流），自动识别客诉/退货纠纷或知识库拒答返回 `handoff_to_human`；Copilot 模式嵌在坐席右侧零封号风险 |
+| **飞书 / 钉钉企业客服机器人** | **事件订阅 / Outgoing Webhook** | [im_platforms.py](../src/huida/channels/im_platforms.py)<br>`POST /api/v1/channels/feishu/webhook`<br>`POST /api/v1/channels/dingtalk/webhook` | 飞书 `url_verification` 握手 + `@机器人` 清洗 + 异步回复；钉钉 HMAC-SHA256 验签 + Markdown 卡片直出 |
 
 ---
 
@@ -25,7 +25,7 @@
 
 ```html
 <script
-  src="https://kb.yourcompany.com/widget/kb-qa-widget.js"
+  src="https://kb.yourcompany.com/widget/huida-widget.js"
   data-api-base="https://kb.yourcompany.com/rag-api/api/v1"
   data-mode="float"
   data-kb-ids="1"
@@ -41,9 +41,9 @@
 
 ```html
 <div id="agent-kb-sidebar" style="width: 380px; height: 640px;"></div>
-<script src="https://kb.yourcompany.com/widget/kb-qa-widget.js" data-auto-mount="false"></script>
+<script src="https://kb.yourcompany.com/widget/huida-widget.js" data-auto-mount="false"></script>
 <script>
-  const sidebar = window.KbQaWidget.mount('#agent-kb-sidebar', {
+  const sidebar = window.HuidaWidget.mount('#agent-kb-sidebar', {
     mode: 'inline',
     apiBase: 'https://kb.yourcompany.com/rag-api/api/v1',
     bearerToken: window.__USER_JWT__, // 走 Spring Boot 网关做 RBAC 部门知识库权限隔离
@@ -61,13 +61,13 @@
 
 ---
 
-## 三、uni-app 标准插件（`uni_modules/kb-qa-chat`）
+## 三、uni-app 标准插件（`uni_modules/huida-chat`）
 
-将 [packages/uni_modules/kb-qa-chat/](file:///home/yosan/projects/kb-qa-rag/packages/uni_modules/kb-qa-chat/readme.md) 整体拷贝到宿主 uni-app 项目的 `uni_modules/` 目录，无需 `import` 即可在微信/抖音/支付宝小程序、H5 与 App 中直接使用：
+将 [packages/uni_modules/huida-chat/](../packages/uni_modules/huida-chat/readme.md) 整体拷贝到宿主 uni-app 项目的 `uni_modules/` 目录，无需 `import` 即可在微信/抖音/支付宝小程序、H5 与 App 中直接使用：
 
 ```vue
 <template>
-  <kb-qa-chat
+  <huida-chat
     mode="float"
     base-url="https://kb.yourcompany.com/rag-api"
     widget-key="your-public-widget-key"
@@ -128,10 +128,10 @@ curl -X POST http://127.0.0.1:8088/rag-api/api/v1/channels/ecommerce/webhook \
 
 ## 五、统一智能转人工护栏与生产安全清单
 
-1. **三层转人工兜底**（见 [base.py](file:///home/yosan/projects/kb-qa-rag/src/kb_qa/channels/base.py)）：
+1. **三层转人工兜底**（见 [base.py](../src/huida/channels/base.py)）：
    - **显式/高风险词零延迟拦截**：命中“转人工 / 人工客服 / 投诉 / 维权 / 12315 / 差评 / 退款纠纷”等关键词，直接跳过大模型调用返回 `need_handoff=True`；
    - **置信度阈值拒答转人工**：当 `qwen3-rerank` 最高分 `< 0.58` 触发拒答时，自动标记 `need_handoff=True`，杜绝电商售后场景乱承诺退款/赔偿；
    - **用户点踩转人工**：PC 与 uni-app 插件均支持用户手动点击转人工按钮，抛出标准事件交由宿主系统拉起人工会话或创建工单。
 2. **公网与租户隔离**：
-   - 公网客服（官网/抖音/电商）仅绑定 `public` 公开产品与售后知识库；内部员工助手（企微/管理后台）经 Phase 2 [Spring Boot 网关](file:///home/yosan/projects/kb-qa-rag/gateway-java) 强制校验 JWT 与部门 `kb_ids` 交集；
+   - 公网客服（官网/抖音/电商）仅绑定 `public` 公开产品与售后知识库；内部员工助手（企微/管理后台）经 [Spring Boot 企业服务](../gateway-java) 强制校验 JWT 与部门 `kb_ids` 交集；
    - 生产环境务必在 `.env` 配置 `WIDGET_API_KEY`、`ECOMMERCE_WEBHOOK_SECRET`、`CORS_ORIGINS` 白名单及网关限流。

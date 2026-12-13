@@ -1,5 +1,5 @@
 /**
- * @kb-qa-rag/sdk
+ * @huida/sdk
  * 零依赖跨端核心 SDK：通过可插拔 RequestAdapter 同时适配浏览器、管理后台、微信小程序、uni-app 与原生 App。
  */
 
@@ -70,7 +70,7 @@ export type JsonRequestAdapter = <T = unknown>(req: {
   body?: unknown;
 }) => Promise<T>;
 
-export interface KbQaClientConfig {
+export interface HuidaClientConfig {
   /** API 根路径，例如 '/rag-api/api/v1' 或 'https://rag.example.com/api/gateway' */
   apiBase: string;
   /** 官网/小程序公开客服轻量密钥（可选） */
@@ -102,14 +102,14 @@ const defaultFetchAdapter: JsonRequestAdapter = async ({ url, method, headers, b
   return resp.json();
 };
 
-export class KbQaClient {
+export class HuidaClient {
   private apiBase: string;
   private widgetKey?: string;
   private bearerToken?: string;
   private defaultKbIds?: number[];
   private adapter: JsonRequestAdapter;
 
-  constructor(config: KbQaClientConfig) {
+  constructor(config: HuidaClientConfig) {
     this.apiBase = config.apiBase.replace(/\/+$/, '');
     this.widgetKey = config.widgetKey;
     this.bearerToken = config.bearerToken;

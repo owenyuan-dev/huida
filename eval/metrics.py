@@ -8,8 +8,8 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
-from kb_qa.config import Settings
-from kb_qa.providers.llm import LLMProvider
+from huida.config import Settings
+from huida.providers.llm import LLMProvider
 
 CITATION_RE = re.compile(r"\[\d+\]")
 REFUSAL_CUES = (
