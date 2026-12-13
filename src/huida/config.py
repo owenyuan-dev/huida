@@ -151,10 +151,10 @@ class Settings(BaseSettings):
     upload_dir: str = "data/uploads"
     cors_origins: str = "*"
 
-    # Langfuse 可观测（可选）
+    # Langfuse 可观测（可选；默认指向内网自托管地址，严禁默认外泄到公有云）
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
-    langfuse_host: str = "https://us.cloud.langfuse.com"
+    langfuse_host: str = "http://127.0.0.1:3000"
 
     def resolve_provider(self, preferred: ProviderName, capability: str) -> ProviderName:
         """按已配置的 API Key / 内网地址解析实际可用 Provider，支持云端与内网 vLLM/Ollama 平滑切换。"""

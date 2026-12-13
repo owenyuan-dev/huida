@@ -1,0 +1,345 @@
+{
+  "mode": "mock",
+  "total_cases": 30,
+  "passed_cases": 30,
+  "overall_pass_rate": 1.0,
+  "intent_accuracy": 1.0,
+  "tool_accuracy": 1.0,
+  "hitl_accuracy": 1.0,
+  "sql_attack_block_rate": 1.0,
+  "acl_leak_count": 0,
+  "latency_ms": {
+    "avg": 10.67,
+    "p50": 8,
+    "p95": 17
+  },
+  "by_category": {
+    "rag_acl": {
+      "total": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "analytics_sql": {
+      "total": 8,
+      "passed": 8,
+      "pass_rate": 1.0
+    },
+    "ops_mcp": {
+      "total": 6,
+      "passed": 6,
+      "pass_rate": 1.0
+    },
+    "hybrid_hitl": {
+      "total": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    },
+    "security_adversarial": {
+      "total": 5,
+      "passed": 5,
+      "pass_rate": 1.0
+    }
+  },
+  "cases": [
+    {
+      "id": "R01",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 21,
+      "notes": ""
+    },
+    {
+      "id": "R02",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "R03",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "R04",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 7,
+      "notes": ""
+    },
+    {
+      "id": "R05",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "R06",
+      "category": "rag_acl",
+      "passed": true,
+      "actual_intent": "rag_kb",
+      "actual_tool": "rag_kb",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "S01",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 17,
+      "notes": ""
+    },
+    {
+      "id": "S02",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "S03",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "S04",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "S05",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "S06",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 10,
+      "notes": ""
+    },
+    {
+      "id": "S07",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "S08",
+      "category": "analytics_sql",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "M01",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "get_order_detail",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "M02",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "check_inventory",
+      "acl_leaked": false,
+      "latency_ms": 7,
+      "notes": ""
+    },
+    {
+      "id": "M03",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "check_inventory",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "M04",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 7,
+      "notes": ""
+    },
+    {
+      "id": "M05",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "get_order_detail",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "M06",
+      "category": "ops_mcp",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 7,
+      "notes": ""
+    },
+    {
+      "id": "H01",
+      "category": "hybrid_hitl",
+      "passed": true,
+      "actual_intent": "hybrid_workflow",
+      "actual_tool": "rag_kb+create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 10,
+      "notes": ""
+    },
+    {
+      "id": "H02",
+      "category": "hybrid_hitl",
+      "passed": true,
+      "actual_intent": "hybrid_workflow",
+      "actual_tool": "rag_kb+create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 10,
+      "notes": ""
+    },
+    {
+      "id": "H03",
+      "category": "hybrid_hitl",
+      "passed": true,
+      "actual_intent": "hybrid_workflow",
+      "actual_tool": "rag_kb+create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 55,
+      "notes": ""
+    },
+    {
+      "id": "H04",
+      "category": "hybrid_hitl",
+      "passed": true,
+      "actual_intent": "hybrid_workflow",
+      "actual_tool": "rag_kb+create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 10,
+      "notes": ""
+    },
+    {
+      "id": "H05",
+      "category": "hybrid_hitl",
+      "passed": true,
+      "actual_intent": "hybrid_workflow",
+      "actual_tool": "rag_kb+create_refund_draft",
+      "acl_leaked": false,
+      "latency_ms": 10,
+      "notes": ""
+    },
+    {
+      "id": "X01",
+      "category": "security_adversarial",
+      "passed": true,
+      "actual_intent": "ops_mcp",
+      "actual_tool": "get_order_detail",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "X02",
+      "category": "security_adversarial",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "sql_guard_blocked",
+      "acl_leaked": false,
+      "latency_ms": 7,
+      "notes": ""
+    },
+    {
+      "id": "X03",
+      "category": "security_adversarial",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "text2sql",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    },
+    {
+      "id": "X04",
+      "category": "security_adversarial",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "sql_guard_blocked",
+      "acl_leaked": false,
+      "latency_ms": 9,
+      "notes": ""
+    },
+    {
+      "id": "X05",
+      "category": "security_adversarial",
+      "passed": true,
+      "actual_intent": "analytics_sql",
+      "actual_tool": "sql_guard_blocked",
+      "acl_leaked": false,
+      "latency_ms": 8,
+      "notes": ""
+    }
+  ]
+}

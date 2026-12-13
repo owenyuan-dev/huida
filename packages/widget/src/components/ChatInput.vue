@@ -16,7 +16,10 @@
         :placeholder="placeholder" 
         @keyup.enter="$emit('send')" 
       />
-      <button :disabled="isLoading || !modelValue.trim()" @click="$emit('send')">
+      <button v-if="isLoading" type="button" class="stop-btn" @click="$emit('stop')">
+        停止
+      </button>
+      <button v-else type="button" :disabled="!modelValue.trim()" @click="$emit('send')">
         {{ sendText }}
       </button>
     </div>
@@ -33,13 +36,13 @@ defineProps<{
   deepThinkingText?: string;
 }>();
 
-defineEmits(['update:modelValue', 'update:isDeepThinking', 'send']);
+defineEmits(['update:modelValue', 'update:isDeepThinking', 'send', 'stop']);
 </script>
 
 <style scoped>
 .chat-input-container {
-  border-top: 1px solid #eee;
-  background: white;
+  border-top: 1px solid var(--huida-border, #e5e7eb);
+  background: var(--huida-card-bg, #ffffff);
 }
 
 .chat-options {
@@ -111,10 +114,20 @@ input:checked + .slider:before {
 .chat-input input {
   flex: 1;
   padding: 8px 12px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--huida-border, #d1d5db);
+  background: var(--huida-card-bg, #ffffff);
+  color: var(--huida-text, #1f2937);
   border-radius: 20px;
   outline: none;
   font-size: 14px;
+}
+
+.chat-input button.stop-btn {
+  background: #dc2626;
+}
+
+.chat-input button.stop-btn:hover {
+  background: #b91c1c;
 }
 
 .chat-input input:focus {

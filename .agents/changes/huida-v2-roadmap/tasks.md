@@ -13,9 +13,9 @@
 | **P0** | 全仓去 `kb_qa`/`AskNest`，统一 `huida` 命名空间 | High | 5 | 5 | 100% | `git grep` 0 残留；Python 34 单测 + Ruff + Web 构建 + Java 单测（JDK 17）全绿 |
 | **P1** | 单企业权限模型 + Java 治理与退款悲观锁 + Python Safe Text2SQL & 私有化模型 | High | 8 | 8 | 100% | 去 `tenants` 改 `departments` + 密级 ACL；Java Lua 限流 & `FOR UPDATE` 防重退通过；Python SQL 守卫 ≥15 单测 & 私有化 Provider 路由通过 |
 | **P2** | MCP 桥接 Java + Python LangGraph HITL + Java 审批与 SSE 止损 | High | 6 | 6 | 100% | 跨服务查单/查制度(带密级过滤)/大额审批全闭环；Java 短事务先落定再恢复 LangGraph；SSE 断连止损通过 |
-| **P3** | 离线可观测 + 30 题内网评测 + 前端审批台 + Widget/CLI 融合 | Medium | 6 | 0 | 0% | 30 题内网权限/安全评测报告产出；`web/` 构建通过；`packages/widget/` & `packages/cli/` 去旧依赖并构建通过 |
+| **P3** | 离线可观测 + 30 题内网评测 + 前端审批台 + Widget/CLI 融合 | Medium | 6 | 6 | 100% | 30 题内网权限/安全评测报告产出；`web/` 构建通过；`packages/widget/` & `packages/cli/` 去旧依赖并构建通过 |
 | **P4** | 私有化双后端容器化 + GitHub Actions CI + VitePress 文档站 | Medium | 4 | 0 | 0% | 多阶段镜像 & Compose 默认双后端拓扑就绪；CI（Java+Py+Web+Docs）落地；`docs-site/` 构建零报错 |
-| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **19** | **66%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
+| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **25** | **86%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
 
 ---
 
@@ -117,28 +117,28 @@
 
 ## 5. Phase 3：离线可观测 + 30 题内网评测 + 前端审批台与旧资产融合
 
-- [ ] **T3.1** Python 可观测与本地离线审计降级（前置：`T2.4`）
-  - **改动范围**：`[新增] src/huida/observability/tracing.py`、`[新增] src/huida/agent/service.py`、`[迁移] src/huida/generation/chat.py`、`[新增] tests/test_tracing.py`
+- [x] **T3.1** Python 可观测与本地离线审计降级（前置：`T2.4`）
+  - **改动范围**：`src/huida/observability/tracing.py`、`src/huida/agent/service.py`、`src/huida/generation/chat.py`、`tests/test_tracing.py`
   - **内容**：惰性初始化 Langfuse CallbackHandler（支持内网自托管 `LANGFUSE_HOST`），未配置 Key 或离线环境自动静默降级为本地结构化审计日志，零外网阻断
-  - **验收标准**：`uv run pytest tests/test_tracing.py -v` 全绿。
-- [ ] **T3.2** 扩充 30 题单企业内网 Agent 评测集与自动化评测脚本（前置：`T2.4`, `T3.1`）
-  - **改动范围**：`eval/agent_eval_cases.jsonl`（重构并扩至 30 题）、`[新增] eval/run_agent_eval.py`、`[新增] eval/results/agent_eval_summary.json`、`[新增] eval/results/agent_eval_report.md`、`[新增] tests/test_agent_eval.py`
-  - **内容**：覆盖 6 制度 RAG（含密级拦截/拒答）+ 8 Text2SQL 经营分析 + 6 MCP 查单/库存/小额退 + 5 混合 HITL + 5 安全对抗（跨部门越权、DDL/DML 注入、`OR 1=1`、系统表探针、多语句拼接）；输出准确率、SQL 拦截率 100%、跨部门/越密级 0 泄漏、HITL 准确率、延迟与成本报告
-  - **验收标准**：`uv run python eval/run_agent_eval.py --mode mock` 与 `uv run pytest tests/test_agent_eval.py -v` 通过。
-- [ ] **T3.3** 前端 `web/` Agent 副驾驶页面 + 文档密级标签支持（前置：`T0.4`, `T2.5`）
-  - **改动范围**：`[新增] web/src/api/agent.ts`、`web/src/router/modules/rag.ts`、`[新增] web/src/views/rag/agent/index.vue`、`web/src/views/rag/knowledge/index.vue`、`web/src/locales/**`
-  - **内容**：对接 Java `/api/gateway/agent/stream`（兼容开发直连）；展示当前角色部门/密级标签、SSE 轨迹、角标溯源抽屉、SQL 表格/图表、内联 HITL 审批卡与完整异步四态；知识库上传页支持选择文档密级（公开/内部/机密）
-  - **验收标准**：`pnpm --dir web type-check && pnpm --dir web build` 通过。
-- [ ] **T3.4** 前端 `web/` 人工审批工作台页面（前置：`T3.3`）
-  - **改动范围**：`[新增] web/src/views/rag/approvals/index.vue`、`[新增] web/src/api/agent.ts`、`web/src/router/modules/rag.ts`
-  - **内容**：对接 Java `GET /api/gateway/approvals` 与 `POST /api/gateway/approvals/{id}/resolve`，展示订单快照 + 售后制度依据高亮、批准/驳回二次确认与终态回复刷新
-  - **验收标准**：`pnpm --dir web type-check && pnpm --dir web build` 通过。
-- [ ] **T3.5** 融合 `packages/widget/` Shadow DOM 内嵌挂件（前置：`T0.4`, `T2.5`）
-  - **改动范围**：`packages/widget/package.json`、`packages/widget/src/App.vue`、`[新增] packages/widget/src/composables/useHuidaChat.ts`、`packages/widget/src/main.ts`、`packages/widget/example-umd.html`
+  - **验收标准**：`uv run pytest tests/test_tracing.py -v` 全绿（4 passed）。
+- [x] **T3.2** 扩充 30 题单企业内网 Agent 评测集与自动化评测脚本（前置：`T2.4`, `T3.1`）
+  - **改动范围**：`eval/agent_eval_cases.jsonl`（重构并扩至 30 题）、`eval/run_agent_eval.py`、`eval/results/agent_eval_summary.json`、`eval/results/agent_eval_report.md`、`tests/test_agent_eval.py`
+  - **内容**：覆盖 6 制度 RAG（含密级拦截/拒答）+ 8 Text2SQL 经营分析 + 6 MCP 查单/库存/小额退 + 5 混合 HITL + 5 安全对抗（跨部门越权、DDL/DML 注入、`OR 1=1`、系统表探针、多语句拼接）；输出准确率、SQL 拦截率 100%、跨部门/越密级 0 泄漏、HITL 准确率、延迟报告
+  - **验收标准**：`uv run python eval/run_agent_eval.py --mode mock`（30/30 通过）与 `uv run pytest tests/test_agent_eval.py -v` 通过。
+- [x] **T3.3** 前端 `web/` Agent 副驾驶页面 + 文档密级标签支持（前置：`T0.4`, `T2.5`）
+  - **改动范围**：`web/src/api/agent.ts`、`web/src/router/modules/rag.ts`、`web/src/views/rag/agent/index.vue`、`web/src/views/rag/knowledge/index.vue`、`web/src/locales/lang/zh-CN/route.ts`、`web/src/locales/lang/en-US/route.ts`
+  - **内容**：对接 Java `/api/gateway/agent/stream`（兼容开发直连）；展示当前角色部门/密级标签、SSE 轨迹、角标溯源、SQL 表格/ECharts 图表、内联 HITL 审批卡与完整异步四态；知识库上传页支持选择文档密级（L1 公开/L2 内部/L3 机密）
+  - **验收标准**：`vue-tsc --noEmit && vite build` 通过。
+- [x] **T3.4** 前端 `web/` 人工审批工作台页面（前置：`T3.3`）
+  - **改动范围**：`web/src/views/rag/approvals/index.vue`、`web/src/api/agent.ts`、`web/src/router/modules/rag.ts`
+  - **内容**：对接 Java `GET /api/gateway/approvals`、`POST /api/gateway/approvals/{id}/resolve` 与 `retry-resume`，展示订单快照 + 售后制度依据高亮、批准/驳回二次确认与终态回复刷新
+  - **验收标准**：`vue-tsc --noEmit && vite build` 通过。
+- [x] **T3.5** 融合 `packages/widget/` Shadow DOM 内嵌挂件（前置：`T0.4`, `T2.5`）
+  - **改动范围**：`packages/widget/package.json`、`packages/widget/src/App.vue`、`packages/widget/src/composables/useHuidaChat.ts`、`packages/widget/src/main.ts`、`packages/widget/example-umd.html`
   - **内容**：移除 `@huida/common`，改接 `@huida/sdk` 流式接口（支持企业内网 JWT / Widget Key 接入）；完整保留 Shadow DOM 样式隔离、亮暗主题、中英双语与 UMD 一行嵌入
   - **验收标准**：`pnpm --dir packages/widget build`（含 `vue-tsc --noEmit`）零报错。
-- [ ] **T3.6** 融合 `packages/cli/` 内网批量灌库 CLI（前置：`T0.4`）
-  - **改动范围**：`packages/cli/package.json`、`packages/cli/src/utils/api.ts`、`packages/cli/src/commands/*.ts`、`packages/cli/src/bin/cli.ts`、`[新增] packages/cli/README.md`
+- [x] **T3.6** 融合 `packages/cli/` 内网批量灌库 CLI（前置：`T0.4`）
+  - **改动范围**：`packages/cli/package.json`、`packages/cli/src/utils/api.ts`、`packages/cli/src/commands/*.ts`、`packages/cli/src/bin/cli.ts`、`packages/cli/README.md`
   - **内容**：移除 `@ai-chat-backend/core`，统一 `@huida/cli` / `huida-cli`；支持按 `--kb-id` 与 `--security-level` 批量上传 PDF/DOCX/XLSX/MD/TXT 直连 `/api/v1/kbs`、`/api/v1/documents/upload`、`/api/v1/documents`、`/api/v1/debug/retrieve`
   - **验收标准**：`pnpm --dir packages/cli type-check && pnpm --dir packages/cli build` 通过。
 

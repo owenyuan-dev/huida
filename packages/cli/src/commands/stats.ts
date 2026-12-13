@@ -4,16 +4,13 @@ import { ConfigManager } from '../utils/config';
 import { APIClient } from '../utils/api';
 
 export const statsCommand = new Command('stats')
-  .description('显示知识库统计信息')
-  .option('--format <format>', '输出格式 (table/json)', 'table')
-  .action(async options => {
+  .description('查看 Huida 企业知识库列表与文档统计')
+  .option('--format <format>', '输出格式：table | json', 'table')
+  .action(async (options: Record<string, unknown>) => {
     try {
       const configManager = new ConfigManager();
       const config = configManager.getConfig();
       const apiClient = new APIClient(config);
-
-      console.log(chalk.blue('📊 获取知识库统计信息...'));
-
       const stats = await apiClient.getStats();
 
       if (options.format === 'json') {
@@ -21,28 +18,23 @@ export const statsCommand = new Command('stats')
         return;
       }
 
-      console.log(chalk.green('\n知识库统计信息:\n'));
-      console.log(`文档总数: ${chalk.cyan(stats.documentCount)}`);
-      console.log(`集合名称: ${chalk.cyan(stats.collectionName)}`);
+      console.log(chalk.green('\nHuida 知识库统计:\n'));
+      console.log(`知识库总数: ${chalk.cyan(stats.kbCount)}`);
+      console.log(`文档总数:   ${chalk.cyan(stats.documentCount)}`);
+      console.log(`切片总数:   ${chalk.cyan(stats.chunkCount)}`);
 
-      // 显示配置信息
-      const currentConfig = configManager.getConfig();
-      console.log(chalk.green('\n当前配置:\n'));
-      console.log(`API端点: ${chalk.cyan(currentConfig.apiEndpoint)}`);
-      console.log(`默认语言: ${chalk.cyan(currentConfig.defaultLanguage)}`);
-      console.log(`批处理大小: ${chalk.cyan(currentConfig.defaultBatchSize)}`);
-      console.log(`超时时间: ${chalk.cyan(currentConfig.timeout)}ms`);
-
-      console.log(chalk.green('\n连接状态:'));
-      try {
-        // 再次测试连接以显示当前状态
-        await apiClient.getStats();
-        console.log(`${chalk.green('✅')} API连接正常`);
-      } catch (error) {
-        console.log(`${chalk.red('❌')} API连接失败: ${error.message}`);
+      if (stats.knowledgeBases.length > 0) {
+        console.log(chalk.blue('\n知识库明细:'));
+        for (const kb of stats.knowledgeBases) {
+          console.log(
+            `  #${kb.id} ${chalk.cyan(kb.name)} [部门: ${kb.department_code}] - ${kb.doc_count} 文档 / ${kb.chunk_count} 切片`
+          );
+        }
       }
-    } catch (error) {
-      console.error(chalk.red('❌ 获取统计信息失败:'), error.message);
+      console.log(chalk.gray(`\n当前 API 端点: ${config.apiEndpoint}`));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(chalk.red(`获取统计信息失败: ${msg}`));
       process.exit(1);
     }
   });

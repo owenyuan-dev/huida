@@ -10,6 +10,7 @@ from typing import Any
 
 from huida.config import Settings
 from huida.db.repository import CandidateChunk, DatabaseRepository
+from huida.observability.tracing import AuditTracer
 from huida.providers.llm import LLMProvider
 from huida.retrieval.engine import RetrievalDebugTrace, RetrievalEngine, RetrievalMode
 from huida.retrieval.query_rewriter import CONTEXT_PREFIX_RE
@@ -107,11 +108,13 @@ class ChatService:
         repo: DatabaseRepository,
         retrieval_engine: RetrievalEngine,
         llm_provider: LLMProvider | None = None,
+        tracer: AuditTracer | None = None,
     ) -> None:
         self.settings = settings
         self.repo = repo
         self.retrieval_engine = retrieval_engine
         self.llm_provider = llm_provider or LLMProvider(settings)
+        self.tracer = tracer or AuditTracer(settings)
         if self.retrieval_engine.llm_provider is None:
             self.retrieval_engine.llm_provider = self.llm_provider
 
@@ -268,6 +271,19 @@ class ChatService:
                 metrics=timings,
                 latency_ms=total_ms,
             )
+            self.tracer.record_event(
+                "rag_chat_completed",
+                user_id=user_id,
+                metadata={
+                    "log_id": log_id,
+                    "retrieval_mode": f"{retrieval_mode}+cache",
+                    "cache_hit": True,
+                    "is_refused": False,
+                    "citations_count": len(cache_hit["citations"]),
+                    "latency_ms": total_ms,
+                    "max_security_level": max_security_level,
+                },
+            )
             return {
                 "log_id": log_id,
                 "question": question,
@@ -344,6 +360,18 @@ class ChatService:
             metrics=trace.timings_ms,
             latency_ms=total_ms,
         )
+        self.tracer.record_event(
+            "rag_chat_completed",
+            user_id=user_id,
+            metadata={
+                "log_id": log_id,
+                "retrieval_mode": retrieval_mode,
+                "is_refused": trace.is_refused,
+                "citations_count": len(citations),
+                "latency_ms": total_ms,
+                "max_security_level": max_security_level,
+            },
+        )
         return {
             "log_id": log_id,
             "question": question,
@@ -417,6 +445,19 @@ class ChatService:
                     citations=cache_hit["citations"],
                     metrics=timings,
                     latency_ms=total_ms,
+                )
+                self.tracer.record_event(
+                    "rag_stream_completed",
+                    user_id=user_id,
+                    metadata={
+                        "log_id": log_id,
+                        "retrieval_mode": f"{retrieval_mode}+cache",
+                        "cache_hit": True,
+                        "is_refused": False,
+                        "citations_count": len(cache_hit["citations"]),
+                        "latency_ms": total_ms,
+                        "max_security_level": max_security_level,
+                    },
                 )
                 yield _sse_event(
                     "done",
@@ -518,6 +559,19 @@ class ChatService:
                 metrics=trace.timings_ms,
                 latency_ms=total_ms,
             )
+            self.tracer.record_event(
+                "rag_stream_completed",
+                user_id=user_id,
+                metadata={
+                    "log_id": log_id,
+                    "retrieval_mode": retrieval_mode,
+                    "cache_hit": False,
+                    "is_refused": trace.is_refused,
+                    "citations_count": len(citations),
+                    "latency_ms": total_ms,
+                    "max_security_level": max_security_level,
+                },
+            )
             yield _sse_event(
                 "done",
                 {
@@ -529,5 +583,10 @@ class ChatService:
                 },
             )
         except Exception as exc:
-            logger.exception("SSE stream_answer failed for question=%r", question)
-            yield _sse_event("error", {"message": f"问答生成异常：{exc}"})
+            logger.exception("SSE stream_answer failed (%s)", exc.__class__.__name__)
+            self.tracer.record_event(
+                "rag_stream_failed",
+                user_id=user_id,
+                metadata={"error_type": exc.__class__.__name__},
+            )
+            yield _sse_event("error", {"code": "CHAT_STREAM_ERROR", "message": "问答生成异常，请稍后重试"})

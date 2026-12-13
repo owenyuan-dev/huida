@@ -2,112 +2,82 @@ import { Command } from 'commander';
 import chalk from 'chalk';
 import inquirer from 'inquirer';
 import { ConfigManager } from '../utils/config';
+import { APIClient } from '../utils/api';
+import type { SecurityLevel } from '../types/config';
 
 export const initCommand = new Command('init')
-  .description('初始化CLI配置')
-  .option('-f, --force', '强制覆盖现有配置')
-  .action(async options => {
+  .description('交互式初始化 huida-cli 配置')
+  .action(async () => {
     try {
       const configManager = new ConfigManager();
-      const existingConfig = configManager.getConfig();
+      const current = configManager.getConfig();
 
-      if (existingConfig.apiEndpoint !== 'http://localhost:3000/api' && !options.force) {
-        const { overwrite } = await inquirer.prompt([
-          {
-            type: 'confirm',
-            name: 'overwrite',
-            message: '配置文件已存在，是否要覆盖？',
-            default: false
-          }
-        ]);
-
-        if (!overwrite) {
-          console.log(chalk.yellow('初始化已取消'));
-          return;
-        }
-      }
-
-      console.log(chalk.blue('🚀 初始化AI聊天CLI配置'));
-
-      const answers = await inquirer.prompt([
+      const answers = await inquirer.prompt<{
+        apiEndpoint: string;
+        adminApiKey: string;
+        defaultKbId: string;
+        defaultSecurityLevel: SecurityLevel;
+      }>([
         {
           type: 'input',
           name: 'apiEndpoint',
-          message: '请输入API端点:',
-          default: 'http://localhost:3000/api',
-          validate: input => {
-            if (!input.trim()) {
-              return 'API端点不能为空';
-            }
+          message: '请输入 Huida FastAPI 地址:',
+          default: current.apiEndpoint,
+          validate: (input: string) => {
             try {
-              new URL(input);
+              new URL(input.trim());
               return true;
             } catch {
-              return '请输入有效的URL';
+              return '请输入合法的 HTTP(S) URL';
             }
           }
         },
         {
           type: 'password',
-          name: 'apiKey',
-          message: '请输入API密钥 (可选):',
+          name: 'adminApiKey',
+          message: current.adminApiKey
+            ? '请输入新的 X-Admin-Key（直接回车保留当前已保存密钥）:'
+            : '请输入管理员 X-Admin-Key（未开启鉴权可留空）:',
           mask: '*'
         },
         {
+          type: 'input',
+          name: 'defaultKbId',
+          message: '默认知识库 ID（正整数）:',
+          default: String(current.defaultKbId),
+          validate: (input: string) => (/^\d+$/.test(input.trim()) && Number(input.trim()) >= 1 ? true : '请输入正整数')
+        },
+        {
           type: 'list',
-          name: 'defaultLanguage',
-          message: '选择默认语言:',
+          name: 'defaultSecurityLevel',
+          message: '默认上传文档密级:',
           choices: [
-            { name: '中文', value: 'zh' },
-            { name: '英文', value: 'en' }
+            { name: 'L1 公开（全员可检索）', value: 1 },
+            { name: 'L2 内部（本部门员工）', value: 2 },
+            { name: 'L3 机密（主管/财务/管理员）', value: 3 }
           ],
-          default: 'zh'
-        },
-        {
-          type: 'number',
-          name: 'defaultBatchSize',
-          message: '默认批处理大小:',
-          default: 10,
-          validate: input => {
-            if (input < 1 || input > 100) {
-              return '批处理大小必须在1-100之间';
-            }
-            return true;
-          }
-        },
-        {
-          type: 'number',
-          name: 'timeout',
-          message: '请求超时时间 (毫秒):',
-          default: 30000,
-          validate: input => {
-            if (input < 1000) {
-              return '超时时间不能小于1000毫秒';
-            }
-            return true;
-          }
+          default: current.defaultSecurityLevel
         }
       ]);
 
-      // 保存配置
-      configManager.updateConfig(answers);
+      configManager.updateConfig({
+        apiEndpoint: answers.apiEndpoint.trim(),
+        adminApiKey: answers.adminApiKey ? answers.adminApiKey.trim() : current.adminApiKey,
+        defaultKbId: Number(answers.defaultKbId.trim()),
+        defaultSecurityLevel: answers.defaultSecurityLevel
+      });
+      console.log(chalk.green(`配置已保存至 ${configManager.getConfigPath()} (权限 0600)`));
 
-      console.log(chalk.green('✅ 配置初始化成功!'));
-      console.log(chalk.gray(`配置文件位置: ${configManager.getConfigPath()}`));
-
-      // 测试连接
-      console.log(chalk.blue('🔍 测试API连接...'));
       try {
-        const { APIClient } = await import('../utils/api');
-        const apiClient = new APIClient(configManager.getConfig());
-        await apiClient.getStats();
-        console.log(chalk.green('✅ API连接测试成功'));
-      } catch (error) {
-        console.log(chalk.yellow('⚠️  API连接测试失败:'), error.message);
-        console.log(chalk.gray('请检查API端点和密钥是否正确'));
+        const stats = await new APIClient(configManager.getConfig()).getStats();
+        console.log(chalk.green(`连接成功：当前共 ${stats.kbCount} 个知识库 / ${stats.documentCount} 篇文档`));
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.log(chalk.yellow(`连接测试未通过（稍后可检查服务状态）: ${msg}`));
       }
-    } catch (error) {
-      console.error(chalk.red('❌ 初始化失败:'), error.message);
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error(chalk.red(`初始化失败: ${msg}`));
       process.exit(1);
     }
   });

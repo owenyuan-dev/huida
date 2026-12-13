@@ -9,20 +9,25 @@
       </button>
       <div class="modal-body">
         <span v-if="config.type === 'text'" class="modal-text">{{ config.content }}</span>
-        <img v-else-if="config.type === 'img'" :src="config.content" class="modal-image" alt="Contact" />
+        <img v-else-if="config.type === 'img' && safeImgSrc" :src="safeImgSrc" class="modal-image" alt="Contact" />
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue';
+import { safeImageUrl } from '../utils/sanitize';
+
+const props = defineProps<{
   show: boolean;
   config: {
     type?: 'text' | 'img';
     content?: string;
   };
 }>();
+
+const safeImgSrc = computed(() => safeImageUrl(props.config.content));
 
 defineEmits(['close']);
 </script>

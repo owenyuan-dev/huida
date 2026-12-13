@@ -208,7 +208,7 @@ export class HuidaClient {
     const emitBlock = (block: string) => {
       let eventName = 'message';
       const dataLines: string[] = [];
-      for (const line of block.split('\n')) {
+      for (const line of block.split(/\r?\n/)) {
         if (line.startsWith('event:')) eventName = line.slice(6).trim();
         else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
       }
@@ -228,17 +228,22 @@ export class HuidaClient {
       }
     };
 
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split('\n\n');
-      buffer = blocks.pop() ?? '';
-      for (const b of blocks) {
-        if (b.trim()) emitBlock(b);
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const blocks = buffer.split(/\r?\n\r?\n/);
+        buffer = blocks.pop() ?? '';
+        for (const b of blocks) {
+          if (b.trim()) emitBlock(b);
+        }
       }
+      buffer += decoder.decode();
+      if (buffer.trim()) emitBlock(buffer);
+    } finally {
+      reader.releaseLock();
     }
-    if (buffer.trim()) emitBlock(buffer);
     if (streamError) throw streamError;
   }
 }

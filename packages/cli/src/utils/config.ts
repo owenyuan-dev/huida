@@ -1,9 +1,19 @@
-import { readFileSync, writeFileSync, existsSync } from 'fs';
-import { join } from 'path';
+import { chmodSync, existsSync, readFileSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
-import { CLIConfig } from '../types/config';
+import { join } from 'path';
+import type { CLIConfig } from '../types/config';
 
-const CONFIG_FILE = join(homedir(), '.ai-chat-config.json');
+const CONFIG_FILE = join(homedir(), '.huida-cli.json');
+
+const DEFAULT_CONFIG: CLIConfig = {
+  apiEndpoint: 'http://127.0.0.1:8000/api/v1',
+  adminApiKey: '',
+  defaultKbId: 1,
+  defaultSecurityLevel: 1,
+  defaultParseEngine: 'smart_auto',
+  defaultChunkStrategy: 'parent_child',
+  timeout: 60000
+};
 
 export class ConfigManager {
   private config: CLIConfig;
@@ -13,29 +23,34 @@ export class ConfigManager {
   }
 
   private loadConfig(): CLIConfig {
+    let loaded: Partial<CLIConfig> = {};
     try {
       if (existsSync(CONFIG_FILE)) {
-        const configData = readFileSync(CONFIG_FILE, 'utf-8');
-        return JSON.parse(configData);
+        loaded = JSON.parse(readFileSync(CONFIG_FILE, 'utf-8')) as Partial<CLIConfig>;
       }
-    } catch (error) {
-      console.warn('加载配置文件失败，使用默认配置');
+    } catch {
+      // fall back to defaults
     }
-
-    // 默认配置
-    return {
-      apiEndpoint: 'http://localhost:3000/api',
-      defaultLanguage: 'zh',
-      defaultBatchSize: 10,
-      timeout: 30000
-    };
+    const merged: CLIConfig = { ...DEFAULT_CONFIG, ...loaded };
+    // 允许通过环境变量覆盖敏感 Key，避免落盘明文凭证
+    if (process.env.HUIDA_ADMIN_API_KEY) {
+      merged.adminApiKey = process.env.HUIDA_ADMIN_API_KEY;
+    }
+    if (process.env.HUIDA_API_ENDPOINT) {
+      merged.apiEndpoint = process.env.HUIDA_API_ENDPOINT;
+    }
+    return merged;
   }
 
   saveConfig(): void {
+    writeFileSync(CONFIG_FILE, JSON.stringify(this.config, null, 2), {
+      encoding: 'utf-8',
+      mode: 0o600
+    });
     try {
-      writeFileSync(CONFIG_FILE, JSON.stringify(this.config, null, 2));
-    } catch (error) {
-      throw new Error(`保存配置文件失败: ${error.message}`);
+      chmodSync(CONFIG_FILE, 0o600);
+    } catch {
+      // ignore chmod failures on non-POSIX filesystems
     }
   }
 
@@ -48,22 +63,17 @@ export class ConfigManager {
     this.saveConfig();
   }
 
-  set(key: keyof CLIConfig, value: any): void {
+  set<K extends keyof CLIConfig>(key: K, value: CLIConfig[K]): void {
     this.config[key] = value;
     this.saveConfig();
   }
 
-  get(key: keyof CLIConfig): any {
+  get<K extends keyof CLIConfig>(key: K): CLIConfig[K] {
     return this.config[key];
   }
 
   reset(): void {
-    this.config = {
-      apiEndpoint: 'http://localhost:3000/api',
-      defaultLanguage: 'zh',
-      defaultBatchSize: 10,
-      timeout: 30000
-    };
+    this.config = { ...DEFAULT_CONFIG };
     this.saveConfig();
   }
 

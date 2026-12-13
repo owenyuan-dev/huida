@@ -7,6 +7,8 @@ export default {
   rag_knowledge: 'Knowledge Base',
   rag_debug: 'Retrieval Lab',
   rag_evaluation: 'Eval & Monitor',
+  rag_agent: 'Agent Copilot',
+  rag_approvals: 'Approval Workbench',
   dashboard: 'Dashboard',
   dashboard_console: 'Console',
   dashboard_workplace: 'Workplace',

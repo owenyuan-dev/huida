@@ -31,10 +31,14 @@
 
     <!-- 文档上传与解析入库配置 -->
     <n-card title="上传文档并执行离线解析索引" size="small" :bordered="false">
-      <div class="grid grid-cols-1 md:grid-cols-5 gap-3 mb-3">
+      <div class="grid grid-cols-1 md:grid-cols-6 gap-3 mb-3">
         <div>
           <div class="text-xs text-gray-500 mb-1">目标知识库</div>
           <n-select v-model:value="uploadKbId" size="small" :options="kbSelectOptions" />
+        </div>
+        <div>
+          <div class="text-xs text-gray-500 mb-1">文档密级（ACL 前置过滤）</div>
+          <n-select v-model:value="securityLevel" size="small" :options="securityLevelOptions" />
         </div>
         <div>
           <div class="text-xs text-gray-500 mb-1">文档解析引擎（实验对比维度 ①）</div>
@@ -109,6 +113,7 @@
         :columns="columns"
         :data="filteredDocuments"
         :loading="loadingDocs"
+        :scroll-x="1100"
         :pagination="{ pageSize: 12 }"
         :bordered="false"
       />
@@ -193,7 +198,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, h, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+  import { computed, h, onActivated, onBeforeUnmount, onDeactivated, onMounted, reactive, ref, watch } from 'vue';
   import { NButton, NPopconfirm, NProgress, NSpace, NTag, NTooltip, useMessage, type DataTableColumns, type UploadCustomRequestOptions } from 'naive-ui';
   import ChunkDetailView from '../components/ChunkDetailView.vue';
   import {
@@ -215,12 +220,14 @@
   const kbs = ref<KnowledgeBaseItem[]>([]);
   const selectedKbId = ref<number | null>(null);
   const uploadKbId = ref<number>(1);
+  const securityLevel = ref<1 | 2 | 3>(1);
   const parseEngine = ref<ParseEngine>('smart_auto');
   const chunkStrategy = ref<ChunkStrategy>('parent_child');
   const dedupStrategy = ref<'skip' | 'replace' | 'allow'>('skip');
   const maxPages = ref<number | null>(null);
   const asyncMode = ref<boolean>(true);
   let pollTimer: number | null = null;
+  let isPageActive = true;
 
   const documents = ref<DocumentItem[]>([]);
   const docSearch = ref('');
@@ -269,6 +276,12 @@
     kbs.value.map((kb) => ({ label: `${kb.name} (#${kb.id})`, value: kb.id }))
   );
 
+  const securityLevelOptions = [
+    { label: 'L1 公开（全员可检索）', value: 1 },
+    { label: 'L2 内部（本部门员工可检索）', value: 2 },
+    { label: 'L3 机密（主管/财务/管理员）', value: 3 },
+  ];
+
   const parseEngineOptions = [
     { label: '按页智能路由 smart_auto（推荐 · 大PDF省80%费用）', value: 'smart_auto' },
     { label: 'PyMuPDF 纯文本提取（E0 基线）', value: 'pymupdf' },
@@ -290,6 +303,17 @@
   const columns: DataTableColumns<DocumentItem> = [
     { title: 'ID', key: 'id', width: 64 },
     { title: '文件名', key: 'filename', ellipsis: { tooltip: true } },
+    {
+      title: '密级',
+      key: 'security_level',
+      width: 82,
+      render: (row) => {
+        const lvl = row.security_level ?? 1;
+        const type = lvl >= 3 ? 'error' : lvl === 2 ? 'warning' : 'success';
+        const label = lvl >= 3 ? 'L3 机密' : lvl === 2 ? 'L2 内部' : 'L1 公开';
+        return h(NTag, { size: 'small', type }, () => label);
+      },
+    },
     {
       title: '页数/OCR页',
       key: 'page_count',
@@ -365,11 +389,16 @@
   async function refreshAll(silent = false) {
     if (!silent) loadingDocs.value = true;
     try {
-      kbs.value = await listKbs();
+      const [kbList, docList] = await Promise.all([
+        listKbs(),
+        listDocuments(selectedKbId.value ?? undefined),
+      ]);
+      if (!isPageActive) return;
+      kbs.value = kbList;
       if (kbs.value.length && !kbs.value.some((k) => k.id === uploadKbId.value)) {
         uploadKbId.value = kbs.value[0].id;
       }
-      documents.value = await listDocuments(selectedKbId.value ?? undefined);
+      documents.value = docList;
       schedulePollIfNeeded();
     } catch (err: any) {
       if (!silent) message.error(`加载知识库数据失败：${err?.message || err}`);
@@ -378,11 +407,16 @@
     }
   }
 
-  function schedulePollIfNeeded() {
+  function clearPollTimer() {
     if (pollTimer) {
       window.clearTimeout(pollTimer);
       pollTimer = null;
     }
+  }
+
+  function schedulePollIfNeeded() {
+    clearPollTimer();
+    if (!isPageActive) return;
     const hasRunning = documents.value.some((d) => d.status === 'processing' || d.status === 'indexing');
     if (hasRunning) {
       pollTimer = window.setTimeout(() => {
@@ -431,6 +465,7 @@
         kb_id: uploadKbId.value,
         parse_engine: parseEngine.value,
         chunk_strategy: chunkStrategy.value,
+        security_level: securityLevel.value,
         max_pages: maxPages.value,
         async_mode: asyncMode.value,
         dedup_strategy: dedupStrategy.value,
@@ -477,9 +512,21 @@
     }
   }
 
-  onMounted(() => refreshAll());
+  onMounted(() => {
+    isPageActive = true;
+    refreshAll();
+  });
+  onActivated(() => {
+    isPageActive = true;
+    refreshAll(true);
+  });
+  onDeactivated(() => {
+    isPageActive = false;
+    clearPollTimer();
+  });
   onBeforeUnmount(() => {
-    if (pollTimer) window.clearTimeout(pollTimer);
+    isPageActive = false;
+    clearPollTimer();
   });
 </script>
 

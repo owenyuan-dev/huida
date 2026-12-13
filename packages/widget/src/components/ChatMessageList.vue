@@ -1,6 +1,6 @@
 <template>
   <div ref="messagesContainer" class="chat-messages">
-    <div v-for="(msg, index) in messages" :key="index" :class="['message', msg.role]">
+    <div v-for="(msg, index) in messages" :key="msg.id" :class="['message', msg.role]">
       <!-- Render Markdown for assistant, plain text for user -->
       <div v-if="msg.role === 'assistant'" class="message-content markdown-body">
         <ThinkingBlock v-if="msg.thinking" :content="msg.thinking" :duration="msg.thinkingDuration" />
@@ -70,9 +70,8 @@ import go from 'highlight.js/lib/languages/go';
 import markdown from 'highlight.js/lib/languages/markdown';
 import yaml from 'highlight.js/lib/languages/yaml';
 
-import 'github-markdown-css/github-markdown.css';
-import 'highlight.js/styles/github.css';
-import { Message } from '@huida/common';
+import type { WidgetMessage } from '../composables/useHuidaChat';
+import { sanitizeHtml } from '../utils/sanitize';
 
 // Register common languages
 hljs.registerLanguage('javascript', javascript);
@@ -91,7 +90,7 @@ hljs.registerLanguage('markdown', markdown);
 hljs.registerLanguage('yaml', yaml);
 
 const props = defineProps<{
-  messages: Message[];
+  messages: WidgetMessage[];
   isLoading: boolean;
   isStreaming: boolean;
   sourcesTitle?: string;
@@ -100,7 +99,7 @@ const props = defineProps<{
 const messagesContainer = ref<HTMLElement | null>(null);
 
 const md = new MarkdownIt({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true
 });
@@ -123,7 +122,7 @@ md.set({
 });
 
 const renderMarkdown = (content: string) => {
-  return md.render(content);
+  return sanitizeHtml(md.render(content));
 };
 
 const scrollToBottom = () => {
@@ -152,7 +151,7 @@ onMounted(() => {
   flex: 1;
   padding: 15px;
   overflow-y: auto;
-  background: #f8f9fa;
+  background: var(--huida-surface, #f8f9fa);
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -169,16 +168,16 @@ onMounted(() => {
 
 .message.user {
   align-self: flex-end;
-  background: #007bff;
+  background: var(--huida-accent, #2563eb);
   color: white;
   border-bottom-right-radius: 2px;
 }
 
 .message.assistant {
   align-self: flex-start;
-  background: white;
-  color: #333;
-  border: 1px solid #e0e0e0;
+  background: var(--huida-card-bg, #ffffff);
+  color: var(--huida-text, #1f2937);
+  border: 1px solid var(--huida-border, #e5e7eb);
   border-bottom-left-radius: 2px;
 }
 

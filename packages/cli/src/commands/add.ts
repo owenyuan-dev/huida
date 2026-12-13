@@ -4,111 +4,118 @@ import ora from 'ora';
 import { ConfigManager } from '../utils/config';
 import { APIClient } from '../utils/api';
 import { FileProcessor } from '../utils/file-processor';
-import { DocumentInput } from '../types/config';
+import type { ChunkStrategy, DedupStrategy, ParseEngine, SecurityLevel } from '../types/config';
+
+const POSITIVE_INT_RE = /^\d+$/;
+const PARSE_ENGINES = new Set<ParseEngine>(['smart_auto', 'pymupdf', 'vision_ocr']);
+const CHUNK_STRATEGIES = new Set<ChunkStrategy>(['parent_child', 'recursive', 'contextual']);
+const DEDUP_STRATEGIES = new Set<DedupStrategy>(['skip', 'replace', 'allow']);
 
 export const addCommand = new Command('add')
-  .description('添加文档到知识库')
+  .description('批量上传 PDF / DOCX / XLSX / MD / TXT 文档到 Huida 知识库')
   .argument('<paths...>', '文件或目录路径')
-  .option('-r, --recursive', '递归处理目录')
-  .option('-t, --title <title>', '文档标题')
-  .option('-c, --category <category>', '文档分类')
-  .option('-l, --language <language>', '文档语言 (zh/en)')
-  .option('--tags <tags>', '文档标签 (逗号分隔)')
-  .option('--batch-size <size>', '批处理大小', '10')
-  .action(async (paths: string[], options) => {
-    const spinner = ora('处理文档中...').start();
-
+  .option('-r, --recursive', '递归扫描目录', false)
+  .option('--kb-id <id>', '目标知识库 ID')
+  .option('--security-level <level>', '文档密级：1=公开, 2=内部, 3=机密')
+  .option('--parse-engine <engine>', '解析引擎：smart_auto | pymupdf | vision_ocr')
+  .option('--chunk-strategy <strategy>', '分块策略：parent_child | recursive | contextual')
+  .option('--dedup <strategy>', '去重策略：skip | replace | allow', 'skip')
+  .option('--async', '后台异步解析入库', false)
+  .action(async (paths: string[], options: Record<string, unknown>) => {
+    const spinner = ora('正在扫描待上传文档...').start();
     try {
-      const configManager = new ConfigManager();
-      const config = configManager.getConfig();
+      const config = new ConfigManager().getConfig();
       const apiClient = new APIClient(config);
 
-      const batchSize = parseInt(options.batchSize, 10);
-      let allDocuments: DocumentInput[] = [];
-
-      // 处理所有路径
-      for (const path of paths) {
-        try {
-          const fs = await import('fs-extra');
-          const pathModule = await import('path');
-
-          const stats = await fs.stat(path);
-          let documents: DocumentInput[] = [];
-
-          if (stats.isFile()) {
-            spinner.text = `处理文件: ${path}`;
-            documents = await FileProcessor.processFile(path);
-          } else if (stats.isDirectory()) {
-            spinner.text = `处理目录: ${path}`;
-            documents = await FileProcessor.processDirectory(path, options.recursive);
-          } else {
-            spinner.warn(`跳过无效路径: ${path}`);
-            continue;
-          }
-
-          // 添加通用元数据
-          documents = documents.map(doc => ({
-            ...doc,
-            metadata: {
-              ...doc.metadata,
-              ...(options.title && { title: options.title }),
-              ...(options.category && { category: options.category }),
-              ...(options.language && { language: options.language }),
-              ...(options.tags && { tags: options.tags.split(',').map(tag => tag.trim()) }),
-              addedAt: new Date().toISOString()
-            }
-          }));
-
-          allDocuments.push(...documents);
-          spinner.succeed(`处理完成: ${path} (${documents.length}个文档)`);
-          spinner.start();
-        } catch (error) {
-          spinner.fail(`处理失败: ${path} - ${error.message}`);
+      let kbId = config.defaultKbId;
+      if (options.kbId !== undefined) {
+        const rawKb = String(options.kbId);
+        if (!POSITIVE_INT_RE.test(rawKb) || Number(rawKb) < 1) {
+          spinner.fail(chalk.red('--kb-id 必须为正整数'));
+          process.exit(1);
         }
+        kbId = Number(rawKb);
       }
 
-      if (allDocuments.length === 0) {
-        spinner.warn('没有找到可处理的文档');
+      let securityLevel: SecurityLevel = config.defaultSecurityLevel;
+      if (options.securityLevel !== undefined) {
+        const rawSec = String(options.securityLevel);
+        if (!['1', '2', '3'].includes(rawSec)) {
+          spinner.fail(chalk.red('--security-level 必须为 1（公开）、2（内部）或 3（机密）'));
+          process.exit(1);
+        }
+        securityLevel = Number(rawSec) as SecurityLevel;
+      }
+
+      const parseEngine = (options.parseEngine ? String(options.parseEngine) : config.defaultParseEngine) as ParseEngine;
+      if (!PARSE_ENGINES.has(parseEngine)) {
+        spinner.fail(chalk.red('--parse-engine 必须为 smart_auto | pymupdf | vision_ocr'));
+        process.exit(1);
+      }
+
+      const chunkStrategy = (
+        options.chunkStrategy ? String(options.chunkStrategy) : config.defaultChunkStrategy
+      ) as ChunkStrategy;
+      if (!CHUNK_STRATEGIES.has(chunkStrategy)) {
+        spinner.fail(chalk.red('--chunk-strategy 必须为 parent_child | recursive | contextual'));
+        process.exit(1);
+      }
+
+      const dedupStrategy = String(options.dedup || 'skip') as DedupStrategy;
+      if (!DEDUP_STRATEGIES.has(dedupStrategy)) {
+        spinner.fail(chalk.red('--dedup 必须为 skip | replace | allow'));
+        process.exit(1);
+      }
+
+      const files = FileProcessor.collectFiles(paths, Boolean(options.recursive));
+      if (files.length === 0) {
+        spinner.warn('未找到支持的文件（支持 .pdf / .docx / .xlsx / .md / .txt）');
         return;
       }
 
-      // 分批上传文档
-      spinner.text = `上传文档到知识库... (${allDocuments.length}个文档)`;
-      const uploadedIds: string[] = [];
+      spinner.info(`共发现 ${files.length} 个文件，目标知识库 KB #${kbId}，密级 L${securityLevel}`);
+      let succeeded = 0;
+      let skipped = 0;
+      let failed = 0;
 
-      for (let i = 0; i < allDocuments.length; i += batchSize) {
-        const batch = allDocuments.slice(i, i + batchSize);
-
+      for (const filePath of files) {
+        spinner.start(`上传解析: ${filePath}`);
         try {
-          const result = await apiClient.addDocuments(batch);
-          uploadedIds.push(...result.ids);
-
-          spinner.text = `上传进度: ${Math.min(i + batchSize, allDocuments.length)}/${allDocuments.length}`;
-        } catch (error) {
-          spinner.fail(`批次上传失败: ${error.message}`);
-
-          // 尝试单个上传失败的批次
-          spinner.text = `尝试单个上传失败的文档...`;
-          for (const doc of batch) {
-            try {
-              const result = await apiClient.addDocuments([doc]);
-              uploadedIds.push(...result.ids);
-            } catch (singleError) {
-              spinner.warn(`跳过文档: ${doc.metadata?.title || '未知'} - ${singleError.message}`);
-            }
+          const res = await apiClient.uploadFile(filePath, {
+            kbId,
+            securityLevel,
+            parseEngine,
+            chunkStrategy,
+            dedupStrategy,
+            asyncMode: Boolean(options.async)
+          });
+          if (res.deduplicated) {
+            skipped += 1;
+            spinner.info(chalk.yellow(`去重跳过: ${res.filename}`));
+          } else {
+            succeeded += 1;
+            spinner.succeed(
+              chalk.green(
+                `入库完成: ${res.filename}${res.child_count != null ? ` (${res.child_count} 切片)` : ''}`
+              )
+            );
           }
+        } catch (err: unknown) {
+          failed += 1;
+          const msg = err instanceof Error ? err.message : String(err);
+          spinner.fail(chalk.red(`上传失败: ${filePath} - ${msg}`));
         }
       }
 
-      spinner.succeed(chalk.green(`✅ 成功上传 ${uploadedIds.length} 个文档到知识库`));
-
-      // 显示统计信息
-      const stats = await apiClient.getStats();
-      console.log(chalk.blue('📊 知识库统计:'));
-      console.log(`  文档总数: ${chalk.cyan(stats.documentCount)}`);
-      console.log(`  集合名称: ${chalk.cyan(stats.collectionName)}`);
-    } catch (error) {
-      spinner.fail(chalk.red('❌ 添加文档失败:'), error.message);
+      console.log(
+        chalk.blue(`\n灌库汇总：成功 ${succeeded}，去重跳过 ${skipped}，失败 ${failed}`)
+      );
+      if (failed > 0) {
+        process.exit(1);
+      }
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      spinner.fail(chalk.red(`添加文档失败: ${msg}`));
       process.exit(1);
     }
   });

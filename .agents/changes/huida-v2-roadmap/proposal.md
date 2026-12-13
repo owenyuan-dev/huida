@@ -1,7 +1,7 @@
 # Huida（慧答）v2 演进总览与全阶段技术方案（Proposal · 单企业私有化双后端版）
 
 > **变更标识**：`huida-v2-roadmap`
-> **状态**：`Phase 0 / Phase 1 / Phase 2 已完成 · 推进 Phase 3`（已结合 Onyx / RAGFlow / MaxKB / AnythingLLM 行业私有化实践重构）
+> **状态**：`Phase 0 / Phase 1 / Phase 2 / Phase 3 已完成 · 准备推进 Phase 4`（已结合 Onyx / RAGFlow / MaxKB / AnythingLLM 行业私有化实践重构）
 > **基线依据**：[PROJECT-ROADMAP.md](../../../docs/PROJECT-ROADMAP.md)、[tech-stack-architecture.md](../../../docs/tech-stack-architecture.md)、[overview.md](../../project/overview.md)
 > **三大核心架构拍板**：
 > 1. **单企业私有化内网部署（去 SaaS 多租户）**：面向“一企一部署、数据不出内网”的真实企业内部场景，**彻底移除 SaaS 多租户（`tenants` / `tenant_id`）设计**；改为企业级 **部门 RBAC（`department_code`）+ 文档密级 ACL（`security_level`：`public` / `internal` / `confidential`）前置硬过滤（Pre-filtering）+ 内网模型无缝切换（vLLM / Ollama OpenAI 兼容）+ 全链路合规审计**；

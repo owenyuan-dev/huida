@@ -1,26 +1,28 @@
 {
-  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "dist",
-    "jsx": "preserve",
-    "target": "ESNext",
+    "target": "ES2020",
     "module": "ESNext",
     "moduleResolution": "bundler",
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "strict": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "jsx": "preserve",
+    "esModuleInterop": true,
+    "allowSyntheticDefaultImports": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
     "types": ["vite/client", "node"],
     "baseUrl": ".",
     "paths": {
-      "@huida/common/*": ["../common/src/*"],
-      "@huida/common": ["../common/src/index.ts"]
-    },
-    "rootDir": ".."
+      "@huida/sdk": ["../sdk/src/index.ts"]
+    }
   },
   "include": [
-    "src/**/*.ts", 
-    "src/**/*.d.ts", 
-    "src/**/*.tsx", 
+    "src/**/*.ts",
+    "src/**/*.d.ts",
     "src/**/*.vue",
-    "../common/src/**/*.ts",
-    "../common/src/**/*.vue"
+    "../sdk/src/index.ts"
   ],
   "exclude": ["node_modules", "dist"]
 }

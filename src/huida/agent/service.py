@@ -19,6 +19,8 @@ from psycopg_pool import AsyncConnectionPool
 from huida.agent.graph import build_agent_graph
 from huida.agent.nodes import AgentDependencies
 from huida.agent.state import AgentState
+from huida.config import get_settings
+from huida.observability.tracing import AuditTracer
 
 logger = logging.getLogger(__name__)
 
@@ -51,10 +53,12 @@ class AgentService:
         database_url: str = "",
         checkpointer: Any | None = None,
         wall_timeout_sec: float = AGENT_WALL_TIMEOUT_SEC,
+        tracer: AuditTracer | None = None,
     ) -> None:
         self.deps = deps
         self.database_url = database_url
         self.wall_timeout_sec = max(5.0, float(wall_timeout_sec))
+        self.tracer = tracer or AuditTracer(get_settings())
         self._pool: AsyncConnectionPool | None = None
         self._checkpointer = checkpointer
         self.checkpointer_backend: str = "custom" if checkpointer is not None else "memory"
@@ -118,180 +122,229 @@ class AgentService:
         """异步流式执行多智能体图：校验 thread 归属、重置每轮瞬态字段、支持超时预算与断连止损。"""
         tid = (thread_id or "").strip() or f"th-{uuid.uuid4().hex[:16]}"
         t_start = time.perf_counter()
-        config = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+        callbacks = self.tracer.langgraph_callbacks(
+            trace_name="huida.agent.stream",
+            user_id=user_id,
+            session_id=tid,
+            request_id=request_id,
+            tags=["huida", "agent"],
+        )
+        config: dict[str, Any] = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+        if callbacks:
+            config["callbacks"] = callbacks
 
-        # H2: 校验既有 thread_id 归属（防跨用户劫持）与未决审批保护
-        existing_snapshot = await self._graph.aget_state(config)
-        existing_values = getattr(existing_snapshot, "values", None) or {}
-        owner_id = str(existing_values.get("user_id") or "").strip()
-        if owner_id and owner_id != user_id:
+        # H2/H4: 线程级并发防重入保护 + 归属校验（防跨用户劫持与并发检查点交叉污染）
+        thread_lock = self._lock_for_thread(tid)
+        if thread_lock.locked():
             yield (
                 "error",
                 {
-                    "code": "THREAD_FORBIDDEN",
-                    "message": "无权访问其他用户的会话线程",
+                    "code": "THREAD_BUSY",
+                    "message": "当前会话正在处理中，请稍候再试",
                     "thread_id": tid,
                 },
             )
             return
-        existing_pending = _extract_interrupt_payload(existing_snapshot)
-        if existing_pending is not None:
-            yield ("approval_required", {**existing_pending, "thread_id": tid})
+
+        async with thread_lock:
+            existing_snapshot = await self._graph.aget_state(config)
+            existing_values = getattr(existing_snapshot, "values", None) or {}
+            owner_id = str(existing_values.get("user_id") or "").strip()
+            if owner_id and owner_id != user_id:
+                self.tracer.record_event(
+                    "agent_thread_forbidden",
+                    user_id=user_id,
+                    thread_id=tid,
+                    request_id=request_id,
+                    metadata={"owner_id": owner_id},
+                )
+                yield (
+                    "error",
+                    {
+                        "code": "THREAD_FORBIDDEN",
+                        "message": "无权访问其他用户的会话线程",
+                        "thread_id": tid,
+                    },
+                )
+                return
+            existing_pending = _extract_interrupt_payload(existing_snapshot)
+            if existing_pending is not None:
+                yield ("approval_required", {**existing_pending, "thread_id": tid})
+                yield (
+                    "done",
+                    {
+                        "thread_id": tid,
+                        "awaiting_approval": True,
+                        "approval_id": existing_pending.get("approval_id"),
+                        "latency_ms": int((time.perf_counter() - t_start) * 1000),
+                    },
+                )
+                return
+
+            # 显式清空全部每轮瞬态字段，避免同 thread 多轮对话时上轮审批/检索/SQL 脏状态污染本轮
+            initial_state: AgentState = {
+                "thread_id": tid,
+                "query": query,
+                "allowed_departments": [str(d).strip() for d in allowed_departments if str(d).strip()] or ["public"],
+                "max_security_level": max(1, min(3, int(max_security_level))),
+                "kb_ids": kb_ids,
+                "user_id": user_id,
+                "request_id": request_id,
+                "intent": "unknown",
+                "extracted_order_no": "",
+                "extracted_keyword": "",
+                "wants_refund": False,
+                "refund_reason": "",
+                "rag_citations": [],
+                "rag_context": "",
+                "policy_citation": "",
+                "rag_refused": False,
+                "generated_sql": "",
+                "sql_error": "",
+                "sql_retries": 0,
+                "sql_blocked": False,
+                "query_rows": [],
+                "chart_spec": {},
+                "tool_name": "",
+                "tool_result": {},
+                "pending_action": None,
+                "approval_decision": None,
+                "approval_reviewer": "",
+                "approval_comment": "",
+                "final_answer": "",
+                "step_count": 0,
+                "error": "",
+            }
+
+            async def _aborted() -> bool:
+                return bool(is_disconnected is not None and await is_disconnected())
+
+            yield ("step", {"node": "start", "status": "running", "label": "正在分析问题意图...", "thread_id": tid})
+
+            if await _aborted():
+                logger.info("Agent stream aborted before graph execution thread_id=%s", tid)
+                return
+
+            interrupt_payload: dict[str, Any] | None = None
+            final_answer = ""
+            pending_approval_in_flight = False
+
+            try:
+                async with asyncio.timeout(self.wall_timeout_sec):
+                    async with aclosing(
+                        self._graph.astream(initial_state, config=config, stream_mode="updates")
+                    ) as stream:
+                        async for chunk in stream:
+                            # 若 mcp_node 已落盘待审批单，必须允许 approval_node 完成 interrupt() 持久化，避免孤儿审批单
+                            if not pending_approval_in_flight and await _aborted():
+                                logger.info("Agent stream client disconnected mid-graph thread_id=%s", tid)
+                                return
+
+                            if "__interrupt__" in chunk:
+                                interrupt_payload = _extract_interrupt_payload(chunk)
+                                pending_approval_in_flight = False
+                                if interrupt_payload and not await _aborted():
+                                    yield ("approval_required", {**interrupt_payload, "thread_id": tid})
+                                continue
+
+                            for node_name, update in chunk.items():
+                                if not isinstance(update, dict):
+                                    continue
+                                if node_name == "route":
+                                    yield (
+                                        "intent",
+                                        {
+                                            "intent": update.get("intent", "unknown"),
+                                            "order_no": update.get("extracted_order_no", ""),
+                                            "wants_refund": bool(update.get("wants_refund")),
+                                        },
+                                    )
+                                elif node_name == "rag":
+                                    yield (
+                                        "citations",
+                                        {
+                                            "citations": update.get("rag_citations", []),
+                                            "is_refused": bool(update.get("rag_refused")),
+                                            "policy_citation": update.get("policy_citation", ""),
+                                        },
+                                    )
+                                elif node_name == "sql":
+                                    yield (
+                                        "sql_result",
+                                        {
+                                            "sql": update.get("generated_sql", ""),
+                                            "rows": update.get("query_rows", []),
+                                            "chart_spec": update.get("chart_spec", {}),
+                                            "error": update.get("sql_error", ""),
+                                            "retries": int(update.get("sql_retries") or 0),
+                                            "blocked": bool(update.get("sql_blocked")),
+                                        },
+                                    )
+                                elif node_name == "mcp":
+                                    if update.get("pending_action"):
+                                        pending_approval_in_flight = True
+                                    yield (
+                                        "tool_result",
+                                        {
+                                            "tool_name": update.get("tool_name", ""),
+                                            "result": update.get("tool_result", {}),
+                                        },
+                                    )
+                                elif node_name == "synthesize":
+                                    final_answer = str(update.get("final_answer") or "")
+            except TimeoutError:
+                logger.warning("Agent stream exceeded wall timeout (%ss) thread_id=%s", self.wall_timeout_sec, tid)
+                self.tracer.record_event(
+                    "agent_stream_timeout",
+                    user_id=user_id,
+                    thread_id=tid,
+                    request_id=request_id,
+                    metadata={"wall_timeout_sec": self.wall_timeout_sec},
+                )
+                yield (
+                    "error",
+                    {
+                        "code": "AGENT_TIMEOUT",
+                        "message": "智能副驾驶执行超时，请缩小问题范围后重试",
+                        "thread_id": tid,
+                    },
+                )
+                return
+
+            if await _aborted():
+                return
+
+            if final_answer:
+                step_size = 48
+                for idx in range(0, len(final_answer), step_size):
+                    if await _aborted():
+                        logger.info("Agent stream client disconnected during delta thread_id=%s", tid)
+                        return
+                    yield ("delta", {"content": final_answer[idx : idx + step_size]})
+
+            latency_ms = int((time.perf_counter() - t_start) * 1000)
+            self.tracer.record_event(
+                "agent_stream_completed",
+                user_id=user_id,
+                thread_id=tid,
+                request_id=request_id,
+                metadata={
+                    "awaiting_approval": interrupt_payload is not None,
+                    "approval_id": interrupt_payload.get("approval_id") if interrupt_payload else None,
+                    "latency_ms": latency_ms,
+                    "allowed_departments": list(initial_state["allowed_departments"]),
+                    "max_security_level": initial_state["max_security_level"],
+                },
+            )
             yield (
                 "done",
                 {
                     "thread_id": tid,
-                    "awaiting_approval": True,
-                    "approval_id": existing_pending.get("approval_id"),
-                    "latency_ms": int((time.perf_counter() - t_start) * 1000),
+                    "awaiting_approval": interrupt_payload is not None,
+                    "approval_id": interrupt_payload.get("approval_id") if interrupt_payload else None,
+                    "latency_ms": latency_ms,
                 },
             )
-            return
-
-        # 显式清空全部每轮瞬态字段，避免同 thread 多轮对话时上轮审批/检索/SQL 脏状态污染本轮
-        initial_state: AgentState = {
-            "thread_id": tid,
-            "query": query,
-            "allowed_departments": [str(d).strip() for d in allowed_departments if str(d).strip()] or ["public"],
-            "max_security_level": max(1, min(3, int(max_security_level))),
-            "kb_ids": kb_ids,
-            "user_id": user_id,
-            "request_id": request_id,
-            "intent": "unknown",
-            "extracted_order_no": "",
-            "extracted_keyword": "",
-            "wants_refund": False,
-            "refund_reason": "",
-            "rag_citations": [],
-            "rag_context": "",
-            "policy_citation": "",
-            "rag_refused": False,
-            "generated_sql": "",
-            "sql_error": "",
-            "sql_retries": 0,
-            "sql_blocked": False,
-            "query_rows": [],
-            "chart_spec": {},
-            "tool_name": "",
-            "tool_result": {},
-            "pending_action": None,
-            "approval_decision": None,
-            "approval_reviewer": "",
-            "approval_comment": "",
-            "final_answer": "",
-            "step_count": 0,
-            "error": "",
-        }
-
-        async def _aborted() -> bool:
-            return bool(is_disconnected is not None and await is_disconnected())
-
-        yield ("step", {"node": "start", "status": "running", "label": "正在分析问题意图...", "thread_id": tid})
-
-        if await _aborted():
-            logger.info("Agent stream aborted before graph execution thread_id=%s", tid)
-            return
-
-        interrupt_payload: dict[str, Any] | None = None
-        final_answer = ""
-        pending_approval_in_flight = False
-
-        try:
-            async with asyncio.timeout(self.wall_timeout_sec):
-                async with aclosing(
-                    self._graph.astream(initial_state, config=config, stream_mode="updates")
-                ) as stream:
-                    async for chunk in stream:
-                        # 若 mcp_node 已落盘待审批单，必须允许 approval_node 完成 interrupt() 持久化，避免孤儿审批单
-                        if not pending_approval_in_flight and await _aborted():
-                            logger.info("Agent stream client disconnected mid-graph thread_id=%s", tid)
-                            return
-
-                        if "__interrupt__" in chunk:
-                            interrupt_payload = _extract_interrupt_payload(chunk)
-                            pending_approval_in_flight = False
-                            if interrupt_payload and not await _aborted():
-                                yield ("approval_required", {**interrupt_payload, "thread_id": tid})
-                            continue
-
-                        for node_name, update in chunk.items():
-                            if not isinstance(update, dict):
-                                continue
-                            if node_name == "route":
-                                yield (
-                                    "intent",
-                                    {
-                                        "intent": update.get("intent", "unknown"),
-                                        "order_no": update.get("extracted_order_no", ""),
-                                        "wants_refund": bool(update.get("wants_refund")),
-                                    },
-                                )
-                            elif node_name == "rag":
-                                yield (
-                                    "citations",
-                                    {
-                                        "citations": update.get("rag_citations", []),
-                                        "is_refused": bool(update.get("rag_refused")),
-                                        "policy_citation": update.get("policy_citation", ""),
-                                    },
-                                )
-                            elif node_name == "sql":
-                                yield (
-                                    "sql_result",
-                                    {
-                                        "sql": update.get("generated_sql", ""),
-                                        "rows": update.get("query_rows", []),
-                                        "chart_spec": update.get("chart_spec", {}),
-                                        "error": update.get("sql_error", ""),
-                                        "retries": int(update.get("sql_retries") or 0),
-                                        "blocked": bool(update.get("sql_blocked")),
-                                    },
-                                )
-                            elif node_name == "mcp":
-                                if update.get("pending_action"):
-                                    pending_approval_in_flight = True
-                                yield (
-                                    "tool_result",
-                                    {
-                                        "tool_name": update.get("tool_name", ""),
-                                        "result": update.get("tool_result", {}),
-                                    },
-                                )
-                            elif node_name == "synthesize":
-                                final_answer = str(update.get("final_answer") or "")
-        except TimeoutError:
-            logger.warning("Agent stream exceeded wall timeout (%ss) thread_id=%s", self.wall_timeout_sec, tid)
-            yield (
-                "error",
-                {
-                    "code": "AGENT_TIMEOUT",
-                    "message": "智能副驾驶执行超时，请缩小问题范围后重试",
-                    "thread_id": tid,
-                },
-            )
-            return
-
-        if await _aborted():
-            return
-
-        if final_answer:
-            step_size = 48
-            for idx in range(0, len(final_answer), step_size):
-                if await _aborted():
-                    logger.info("Agent stream client disconnected during delta thread_id=%s", tid)
-                    return
-                yield ("delta", {"content": final_answer[idx : idx + step_size]})
-
-        latency_ms = int((time.perf_counter() - t_start) * 1000)
-        yield (
-            "done",
-            {
-                "thread_id": tid,
-                "awaiting_approval": interrupt_payload is not None,
-                "approval_id": interrupt_payload.get("approval_id") if interrupt_payload else None,
-                "latency_ms": latency_ms,
-            },
-        )
 
     async def resume_approval(
         self,
@@ -308,7 +361,15 @@ class AgentService:
             return {"ok": False, "resumed": False, "message": "thread_id 不能为空"}
 
         async with self._lock_for_thread(tid):
-            config = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+            resume_cbs = self.tracer.langgraph_callbacks(
+                trace_name="huida.agent.resume",
+                user_id=reviewer,
+                session_id=tid,
+                tags=["huida", "agent", "hitl"],
+            )
+            config: dict[str, Any] = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+            if resume_cbs:
+                config["callbacks"] = resume_cbs
             snapshot = await self._graph.aget_state(config)
             pending = _extract_interrupt_payload(snapshot)
             if pending is None:
@@ -331,15 +392,38 @@ class AgentService:
                         "message": f"approval_id 不匹配（预期 {expected_id}）",
                     }
 
-            resumed_state = await self._graph.ainvoke(
-                Command(
-                    resume={
-                        "decision": decision,
-                        "reviewer": reviewer,
-                        "comment": comment,
-                    }
-                ),
-                config=config,
+            try:
+                async with asyncio.timeout(self.wall_timeout_sec):
+                    resumed_state = await self._graph.ainvoke(
+                        Command(
+                            resume={
+                                "decision": decision,
+                                "reviewer": reviewer,
+                                "comment": comment,
+                            }
+                        ),
+                        config=config,
+                    )
+            except TimeoutError:
+                self.tracer.record_event(
+                    "agent_resume_timeout",
+                    user_id=reviewer,
+                    thread_id=tid,
+                    metadata={"approval_id": approval_id or pending.get("approval_id")},
+                )
+                return {
+                    "ok": False,
+                    "resumed": False,
+                    "message": "恢复会话超时，请稍后点击补偿重试",
+                }
+            self.tracer.record_event(
+                "agent_approval_resumed",
+                user_id=reviewer,
+                thread_id=tid,
+                metadata={
+                    "approval_id": approval_id or pending.get("approval_id"),
+                    "decision": resumed_state.get("approval_decision", decision),
+                },
             )
             return {
                 "ok": True,

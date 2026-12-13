@@ -1,6 +1,6 @@
 <template>
   <div v-if="!isOpen" class="chat-bubble" @click="$emit('toggle')" :style="customStyle">
-    <img v-if="icon" :src="icon" alt="Chat" class="launcher-icon" />
+    <img v-if="safeIcon" :src="safeIcon" alt="Chat" class="launcher-icon" />
     <svg
       v-else
       xmlns="http://www.w3.org/2000/svg"
@@ -19,11 +19,16 @@
 </template>
 
 <script setup lang="ts">
-defineProps<{
+import { computed } from 'vue';
+import { safeImageUrl } from '../utils/sanitize';
+
+const props = defineProps<{
   isOpen: boolean;
   icon?: string;
   customStyle?: Record<string, string>;
 }>();
+
+const safeIcon = computed(() => safeImageUrl(props.icon));
 
 defineEmits(['toggle']);
 </script>

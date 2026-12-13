@@ -1,78 +1,77 @@
 import { Command } from 'commander';
 import chalk from 'chalk';
 import inquirer from 'inquirer';
-import ora from 'ora';
+import ora, { type Ora } from 'ora';
 import { ConfigManager } from '../utils/config';
 import { APIClient } from '../utils/api';
 
+const POSITIVE_INT_RE = /^\d+$/;
+
 export const clearCommand = new Command('clear')
-  .description('清空知识库')
-  .option('-f, --force', '强制清空，不询问确认')
-  .action(async options => {
+  .description('按知识库 ID 清空该知识库下的全部文档')
+  .requiredOption('--kb-id <id>', '要清空的知识库 ID（正整数）')
+  .option('-f, --force', '跳过二次确认', false)
+  .action(async (options: Record<string, unknown>) => {
+    let spinner: Ora | null = null;
     try {
-      const configManager = new ConfigManager();
-      const config = configManager.getConfig();
-      const apiClient = new APIClient(config);
+      const rawKb = String(options.kbId ?? '');
+      if (!POSITIVE_INT_RE.test(rawKb) || Number(rawKb) < 1) {
+        console.error(chalk.red('请提供有效的正整数 --kb-id'));
+        process.exit(1);
+      }
+      const kbId = Number(rawKb);
 
-      console.log(chalk.red('⚠️  警告: 此操作将清空整个知识库，删除所有文档！'));
+      const apiClient = new APIClient(new ConfigManager().getConfig());
+      const docs = await apiClient.listDocuments(kbId);
+      if (docs.length === 0) {
+        console.log(chalk.yellow(`知识库 #${kbId} 下无待删除文档`));
+        return;
+      }
 
-      // 获取当前统计信息
-      const stats = await apiClient.getStats();
-      console.log(chalk.blue(`当前知识库包含 ${stats.documentCount} 个文档`));
-
-      // 确认清空操作
       if (!options.force) {
-        const answers = await inquirer.prompt([
-          {
-            type: 'confirm',
-            name: 'confirmed',
-            message: `确定要清空知识库吗？这将删除所有 ${stats.documentCount} 个文档，且操作不可恢复。`,
-            default: false
-          },
+        const { confirmText } = await inquirer.prompt<{ confirmText: string }>([
           {
             type: 'input',
             name: 'confirmText',
-            message: '请输入 "CLEAR" 确认操作:',
-            when: answers => answers.confirmed,
-            validate: input => {
-              if (input !== 'CLEAR') {
-                return '请输入 "CLEAR" 来确认清空操作';
-              }
-              return true;
-            }
+            message: `将永久删除知识库 #${kbId} 下的 ${docs.length} 个文档，请输入 CLEAR 确认:`
           }
         ]);
-
-        if (!answers.confirmed || answers.confirmText !== 'CLEAR') {
+        if (confirmText !== 'CLEAR') {
           console.log(chalk.yellow('清空操作已取消'));
           return;
         }
       }
 
-      // 执行清空操作
-      const spinner = ora('清空知识库中...').start();
+      spinner = ora(`正在清空知识库 #${kbId}...`).start();
+      let deleted = 0;
+      const failed: Array<{ id: number; reason: string }> = [];
 
-      try {
-        await apiClient.clearKnowledgeBase();
-        spinner.succeed(chalk.green('✅ 知识库已清空'));
-      } catch (error) {
-        spinner.fail(chalk.red('❌ 清空知识库失败:'), error.message);
+      for (const doc of docs) {
+        spinner.text = `正在删除文档 #${doc.id} (${doc.filename})...`;
+        try {
+          await apiClient.removeDocument(doc.id);
+          deleted += 1;
+        } catch (err: unknown) {
+          failed.push({ id: doc.id, reason: err instanceof Error ? err.message : String(err) });
+        }
+      }
+
+      if (failed.length === 0) {
+        spinner.succeed(chalk.green(`已清空知识库 #${kbId} 的 ${deleted} 个文档`));
+      } else {
+        spinner.fail(chalk.red(`清空未完全成功：已删 ${deleted}，失败 ${failed.length}`));
+        for (const item of failed) {
+          console.error(chalk.red(`  - #${item.id}: ${item.reason}`));
+        }
         process.exit(1);
       }
-
-      // 验证清空结果
-      const newStats = await apiClient.getStats();
-      console.log(chalk.blue('\n清空后的统计信息:'));
-      console.log(`文档总数: ${chalk.cyan(newStats.documentCount)}`);
-      console.log(`集合名称: ${chalk.cyan(newStats.collectionName)}`);
-
-      if (newStats.documentCount === 0) {
-        console.log(chalk.green('✅ 知识库已成功清空'));
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : String(err);
+      if (spinner?.isSpinning) {
+        spinner.fail(chalk.red(`清空失败: ${msg}`));
       } else {
-        console.log(chalk.yellow('⚠️  知识库可能未完全清空，请检查'));
+        console.error(chalk.red(`清空失败: ${msg}`));
       }
-    } catch (error) {
-      console.error(chalk.red('❌ 清空操作失败:'), error.message);
       process.exit(1);
     }
   });

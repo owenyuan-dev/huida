@@ -31,13 +31,22 @@ public class AuthController {
         JwtService.UserPrincipal principal = userStore.authenticate(request.username(), request.password())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "用户名或密码错误"));
         String token = jwtService.generateToken(principal);
+        Map<String, Object> user = Map.of(
+                "username", principal.username(),
+                "role", principal.role(),
+                "allowed_departments", principal.allowedDepartments(),
+                "max_security_level", principal.maxSecurityLevel(),
+                "can_approve", principal.canApprove()
+        );
         return ResponseEntity.ok(Map.of(
                 "token", token,
                 "token_type", "Bearer",
                 "username", principal.username(),
                 "role", principal.role(),
                 "allowed_departments", principal.allowedDepartments(),
-                "max_security_level", principal.maxSecurityLevel()
+                "max_security_level", principal.maxSecurityLevel(),
+                "can_approve", principal.canApprove(),
+                "user", user
         ));
     }
 

@@ -117,7 +117,10 @@ def test_semantic_cache_gating_and_stream_error_event() -> None:
 
     llm.stream_chat.side_effect = _boom
     events = list(svc.stream_answer(question="如何部署？", kb_ids=[1], use_semantic_cache=False))
-    assert any(ev.startswith("event: error\n") and "upstream_timeout" in ev for ev in events)
+    assert any(
+        ev.startswith("event: error\n") and "CHAT_STREAM_ERROR" in ev and "upstream_timeout" not in ev
+        for ev in events
+    )
 
 
 def test_build_citation_context_respects_max_context_chars() -> None:

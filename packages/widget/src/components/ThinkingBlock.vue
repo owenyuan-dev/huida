@@ -18,6 +18,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue';
 import MarkdownIt from 'markdown-it';
+import { sanitizeHtml } from '../utils/sanitize';
 
 const props = defineProps<{
   content: string;
@@ -38,12 +39,12 @@ const displayTitle = computed(() => {
 });
 
 const md = new MarkdownIt({
-  html: true,
+  html: false,
   linkify: true,
   typographer: true
 });
 
-const renderedContent = computed(() => md.render(props.content));
+const renderedContent = computed(() => sanitizeHtml(md.render(props.content)));
 </script>
 
 <style scoped>

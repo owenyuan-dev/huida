@@ -47,6 +47,7 @@ export interface DocumentItem {
   ocr_pages: number;
   parse_engine: ParseEngine;
   chunk_strategy: ChunkStrategy;
+  security_level?: 1 | 2 | 3;
   status: string;
   error_message: string;
   created_at: string;
@@ -291,6 +292,7 @@ export async function uploadDocument(params: {
   kb_id: number;
   parse_engine: ParseEngine;
   chunk_strategy: ChunkStrategy;
+  security_level?: 1 | 2 | 3;
   max_pages?: number | null;
   async_mode?: boolean;
   dedup_strategy?: 'skip' | 'replace' | 'allow';
@@ -300,6 +302,7 @@ export async function uploadDocument(params: {
   form.append('kb_id', String(params.kb_id));
   form.append('parse_engine', params.parse_engine);
   form.append('chunk_strategy', params.chunk_strategy);
+  form.append('security_level', String(params.security_level ?? 1));
   form.append('async_mode', String(Boolean(params.async_mode)));
   if (params.dedup_strategy) {
     form.append('dedup_strategy', params.dedup_strategy);
@@ -482,7 +485,7 @@ export async function streamChat(
   let streamError: string | null = null;
 
   const dispatchBlock = (rawBlock: string) => {
-    const lines = rawBlock.split('\n');
+    const lines = rawBlock.split(/\r?\n/);
     let eventName = 'message';
     const dataLines: string[] = [];
     for (const line of lines) {
@@ -510,18 +513,23 @@ export async function streamChat(
     }
   };
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const blocks = buffer.split('\n\n');
-    buffer = blocks.pop() ?? '';
-    for (const block of blocks) {
-      if (block.trim()) dispatchBlock(block);
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() ?? '';
+      for (const block of blocks) {
+        if (block.trim()) dispatchBlock(block);
+      }
     }
-  }
-  if (buffer.trim()) {
-    dispatchBlock(buffer);
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      dispatchBlock(buffer);
+    }
+  } finally {
+    reader.releaseLock();
   }
   if (streamError) {
     throw new Error(streamError);

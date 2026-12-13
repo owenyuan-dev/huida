@@ -1,51 +1,33 @@
 {
-  "name": "@ai-chat-backend/cli",
-  "version": "1.0.0",
-  "description": "AI聊天后台知识库管理命令行工具",
+  "name": "@huida/cli",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Huida（慧答）v2 企业内网知识库批量灌库与检索调试命令行工具",
   "main": "dist/index.js",
+  "types": "dist/index.d.ts",
   "bin": {
-    "ai-chat-cli": "dist/bin/cli.js"
+    "huida-cli": "dist/bin/cli.js"
   },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
     "start": "node dist/bin/cli.js",
-    "test": "jest",
-    "test:watch": "jest --watch",
     "type-check": "tsc --noEmit",
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@ai-chat-backend/core": "workspace:*",
-    "commander": "^12.0.0",
-    "inquirer": "^9.2.15",
     "chalk": "^4.1.2",
-    "ora": "^5.4.1",
-    "fs-extra": "^11.2.0",
-    "csv-parser": "^3.0.0",
-    "mammoth": "^1.7.1",
-    "pdf-parse": "^1.1.1",
-    "form-data": "^4.0.0",
-    "node-fetch": "^2.7.0"
+    "commander": "^12.1.0",
+    "inquirer": "^8.2.6",
+    "ora": "^5.4.1"
   },
   "devDependencies": {
-    "@types/jest": "^29.5.12",
-    "@types/node": "^20.11.24",
-    "@types/inquirer": "^9.0.7",
-    "@types/fs-extra": "^11.0.4",
-    "@types/form-data": "^2.5.0",
-    "@types/node-fetch": "^2.6.4",
-    "jest": "^29.7.0",
-    "ts-jest": "^29.1.2",
-    "typescript": "^5.3.3"
+    "@types/inquirer": "^8.2.10",
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.3"
   },
-  "keywords": [
-    "cli",
-    "ai",
-    "chat",
-    "knowledge-base",
-    "rag"
-  ],
-  "author": "Your Name",
+  "engines": {
+    "node": ">=20.0.0"
+  },
   "license": "MIT"
 }

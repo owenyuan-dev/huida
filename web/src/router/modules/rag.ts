@@ -6,6 +6,8 @@ import {
   LibraryOutline,
   FlaskOutline,
   StatsChartOutline,
+  SparklesOutline,
+  ShieldCheckmarkOutline,
 } from '@vicons/ionicons5';
 
 const routes: Array<RouteRecordRaw> = [
@@ -107,6 +109,40 @@ const routes: Array<RouteRecordRaw> = [
           keepAlive: true,
         },
         component: () => import('@/views/rag/evaluation/index.vue'),
+      },
+    ],
+  },
+  {
+    path: '/agent',
+    name: 'AgentRoot',
+    redirect: '/agent/copilot',
+    component: Layout,
+    meta: {
+      title: 'route.rag_agent',
+      icon: renderIcon(SparklesOutline),
+      sort: 4,
+      alwaysShow: true,
+    },
+    children: [
+      {
+        path: 'copilot',
+        name: 'rag_agent',
+        meta: {
+          title: 'route.rag_agent',
+          icon: renderIcon(SparklesOutline),
+          keepAlive: true,
+        },
+        component: () => import('@/views/rag/agent/index.vue'),
+      },
+      {
+        path: 'approvals',
+        name: 'rag_approvals',
+        meta: {
+          title: 'route.rag_approvals',
+          icon: renderIcon(ShieldCheckmarkOutline),
+          keepAlive: false,
+        },
+        component: () => import('@/views/rag/approvals/index.vue'),
       },
     ],
   },
