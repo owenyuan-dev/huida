@@ -25,7 +25,7 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
   const { VITE_PUBLIC_PATH, VITE_PORT, VITE_PROXY } = viteEnv;
   const isBuild = command === 'build';
   return {
-    base: VITE_PUBLIC_PATH,
+    base: VITE_PUBLIC_PATH || '/',
     esbuild: {},
     resolve: {
       alias: [
@@ -48,7 +48,7 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
     },
     server: {
       host: true,
-      port: VITE_PORT,
+      port: VITE_PORT || 8001,
       proxy: createProxy(VITE_PROXY),
     },
     optimizeDeps: {
