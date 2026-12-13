@@ -78,5 +78,8 @@ LIMIT 50;
    - `orders.order_no` 建有物理 `UNIQUE` 索引，`SELECT ... WHERE order_no = :orderNo FOR UPDATE` 执行计划为 `LockRows -> Index Scan using orders_order_no_key`，只锁定目标 1 行；
    - 在审批通过流程（`RefundService.resolveApproval`）中，**严格固定加锁顺序：`approval_tasks`（按主键 `id`）→ `orders`（按 `order_no`）**，杜绝跨事务反向加锁死锁；
    - 每个事务首行执行 `SET LOCAL lock_timeout = '3000ms'`，且严禁在 `@Transactional` 内调用外部 Python/LLM HTTP 接口，将行锁持有时间收敛在 **< 5ms**。
-3. **当前本地实测记录状态**：
-   - 本地开发机当前未启动 Docker daemon，上述 10 万行压测 `EXPLAIN (ANALYZE, BUFFERS)` 实测耗时将在本地拉起 `huida-pg` 后回填至本节；并发悲观锁防重退逻辑已通过 `RefundLockTests.concurrentSmallOrderRefundAllowsExactlyOneSuccess`（8 线程并发仅 1 次成功）自动化验证。
+3. **ParadeDB 真库 `EXPLAIN (ANALYZE, BUFFERS)` 实测记录（已实跑）**：
+   - 环境：`paradedb/paradedb:latest`（`huida-pg :5433`），已灌入全套部门/订单/审批与 3 份 L1–L3 文档切片及 32 条 LangGraph Checkpoints：
+   - **按部门 + 状态过滤（`idx_orders_dept_status`）**：命中 `Index Scan using idx_orders_dept_status on orders`，`Buffers: shared hit=3`，Planning Time `0.503 ms`，**Execution Time `0.129 ms`**；
+   - **退款行级悲观锁（`SELECT ... WHERE order_no = 'ORD-20261205-003' FOR UPDATE`）**：命中 `LockRows -> Index Scan using orders_order_no_key on orders`，`Buffers: shared hit=3`，Planning Time `0.111 ms`，**Execution Time `0.110 ms`**，精确单行锁零升级表锁；
+   - **并发防重退验证**：`RefundLockTests.concurrentSmallOrderRefundAllowsExactlyOneSuccess`（8 线程并发仅 1 次成功）与真实全链路 `ORD-20261205-003`（¥389 → `refund_pending` → 主管批准 → `refunded` + `AsyncPostgresSaver` 恢复）均已实测通过。

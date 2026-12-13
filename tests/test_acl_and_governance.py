@@ -18,6 +18,7 @@ from huida.retrieval.engine import RetrievalEngine
 
 def test_local_openai_provider_routing_works_without_cloud_keys() -> None:
     s = Settings(
+        _env_file=None,
         llm_provider="local_openai",
         embedding_provider="local_openai",
         rerank_provider="local_openai",

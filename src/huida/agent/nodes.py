@@ -91,15 +91,15 @@ def _default_synthesize_answer(state: AgentState) -> str:
             msg += f" 驳回理由：{comment}"
         return msg
 
-    if state.get("rag_citations"):
+    if state.get("rag_refused") and state.get("intent") == "rag_kb":
+        parts.append("根据当前部门与密级权限范围内检索到的企业知识库资料，暂无法确认该问题的准确答案。")
+    elif state.get("rag_citations"):
         cites = state["rag_citations"]
         summary_lines = [
             f"[{c['ref_index']}] 《{c['filename']}》（第 {c['page_no']} 页）：{str(c['snippet'])[:160]}"
             for c in cites[:3]
         ]
         parts.append("【知识库制度依据】\n" + "\n".join(summary_lines))
-    elif state.get("rag_refused") and state.get("intent") == "rag_kb":
-        parts.append("根据当前部门与密级权限范围内检索到的企业知识库资料，暂无法确认该问题的准确答案。")
 
     if state.get("sql_error"):
         parts.append(f"【数据分析提示】查询未能执行：{state['sql_error']}")
