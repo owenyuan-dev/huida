@@ -1,0 +1,22 @@
+{
+  "template": "ai-template",
+  "version": "0.3.0",
+  "generatedAt": "2026-12-13",
+  "profile": "standard",
+  "tools": [
+    "claude",
+    "codex"
+  ],
+  "preset": null,
+  "flavors": [
+    "vue-admin",
+    "backend-python",
+    "backend-java",
+    "database",
+    "fullstack"
+  ],
+  "enhancements": [
+    "ai-safety"
+  ],
+  "plugins": []
+}

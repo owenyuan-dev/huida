@@ -1,0 +1,250 @@
+{
+  "version": 1,
+  "description": "项目类型 × 客户端形态 → 技术栈 flavor 决策矩阵。供 init-template.mjs 两步向导与 --preset 使用。",
+  "maturity": {
+    "verified": "首版内置、已验证无冲突，可直接安装",
+    "reference": "flavor 已存在但非首版重点，安装可用",
+    "planned": "依赖尚未实现的 flavor（如 admin-antd-pro），仅给出路线指引"
+  },
+  "projectTypes": [
+    {
+      "id": "frontend",
+      "label": "前端应用"
+    },
+    {
+      "id": "backend",
+      "label": "后端服务"
+    },
+    {
+      "id": "fullstack",
+      "label": "全栈应用"
+    },
+    {
+      "id": "data-intensive",
+      "label": "数据密集型应用"
+    }
+  ],
+  "clientForms": [
+    {
+      "id": "multi-platform",
+      "label": "多端移动（H5 / 小程序 / App / 鸿蒙）"
+    },
+    {
+      "id": "miniapp",
+      "label": "小程序"
+    },
+    {
+      "id": "admin-pc",
+      "label": "PC 中后台"
+    },
+    {
+      "id": "web",
+      "label": "标准 Web"
+    },
+    {
+      "id": "ssr",
+      "label": "SSR / RSC"
+    },
+    {
+      "id": "desktop",
+      "label": "桌面端"
+    }
+  ],
+  "presets": [
+    {
+      "id": "frontend-web",
+      "label": "前端应用 · 标准 Web",
+      "projectType": "frontend",
+      "clientForm": "web",
+      "stackFlavors": [
+        "react-nextjs"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": false,
+      "note": "React 19 + Next.js 15 标准 Web 应用。"
+    },
+    {
+      "id": "frontend-ssr",
+      "label": "前端应用 · SSR / RSC",
+      "projectType": "frontend",
+      "clientForm": "ssr",
+      "stackFlavors": [
+        "react-nextjs"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": false,
+      "note": "Next.js App Router + RSC 叶子边界 + Suspense 防瀑布流。"
+    },
+    {
+      "id": "frontend-multi-platform",
+      "label": "前端应用 · 多端移动",
+      "projectType": "frontend",
+      "clientForm": "multi-platform",
+      "stackFlavors": [
+        "uni-app"
+      ],
+      "autoAttached": [
+        "vue-base"
+      ],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "对应 flavor 已归档（git tag archive/v1-legacy），首版不随模板安装；需要时从该标签检出接入。",
+      "installable": false,
+      "archived": true
+    },
+    {
+      "id": "frontend-miniapp",
+      "label": "前端应用 · 小程序",
+      "projectType": "frontend",
+      "clientForm": "miniapp",
+      "stackFlavors": [
+        "uni-app"
+      ],
+      "autoAttached": [
+        "vue-base"
+      ],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "对应 flavor 已归档（git tag archive/v1-legacy），首版不随模板安装；需要时从该标签检出接入。",
+      "installable": false,
+      "archived": true
+    },
+    {
+      "id": "frontend-admin-vue",
+      "label": "前端应用 · PC 中后台（Vue 3 + Naive UI）",
+      "projectType": "frontend",
+      "clientForm": "admin-pc",
+      "stackFlavors": [
+        "vue-admin"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": false,
+      "note": "Vue 3.5 + TypeScript + Naive UI + Pinia + Shadow DOM 挂件轻量规范。"
+    },
+    {
+      "id": "frontend-admin-react",
+      "label": "前端应用 · PC 中后台（React）",
+      "projectType": "frontend",
+      "clientForm": "admin-pc",
+      "stackFlavors": [
+        "react-nextjs"
+      ],
+      "autoAttached": [],
+      "maturity": "planned",
+      "installable": false,
+      "recommended": false,
+      "note": "React 中后台推荐 Ant Design Pro（admin-antd-pro，规划于阶段 3）；该 flavor 尚未实现，本 preset 暂不可安装。可先用 frontend-web 或 frontend-ssr 获取 React/TS 基座。"
+    },
+    {
+      "id": "backend-node",
+      "label": "后端服务 · Node.js",
+      "projectType": "backend",
+      "clientForm": "web",
+      "stackFlavors": [
+        "backend-node",
+        "database"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": true,
+      "note": "Fastify 5 / NestJS + BullMQ + PostgreSQL/Redis，首版已验证。"
+    },
+    {
+      "id": "backend-python",
+      "label": "后端服务 · Python / AI",
+      "projectType": "backend",
+      "clientForm": "web",
+      "stackFlavors": [
+        "backend-python",
+        "database"
+      ],
+      "autoAttached": [],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "FastAPI Async + LangGraph/MCP + Pydantic v2，适合 AI 引擎。"
+    },
+    {
+      "id": "backend-java",
+      "label": "后端服务 · Java",
+      "projectType": "backend",
+      "clientForm": "web",
+      "stackFlavors": [
+        "backend-java",
+        "database"
+      ],
+      "autoAttached": [],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "Java 21 + Spring Boot 3，四层架构与 DTO/DO 隔离。"
+    },
+    {
+      "id": "fullstack-react-node",
+      "label": "全栈应用 · React + Node.js",
+      "projectType": "fullstack",
+      "clientForm": "web",
+      "stackFlavors": [
+        "react-nextjs",
+        "backend-node",
+        "database",
+        "fullstack"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": true,
+      "note": "首版最小可发布切片，已通过多栈 smoke init 验证无冲突。"
+    },
+    {
+      "id": "fullstack-vue-python",
+      "label": "全栈应用 · Vue 3 中后台 + Python AI",
+      "projectType": "fullstack",
+      "clientForm": "admin-pc",
+      "stackFlavors": [
+        "vue-admin",
+        "backend-python",
+        "database",
+        "fullstack"
+      ],
+      "autoAttached": [],
+      "maturity": "verified",
+      "recommended": false,
+      "note": "Vue 3/Naive UI + Python FastAPI/LangGraph/MCP + PostgreSQL/pgvector/Redis 全栈组合。"
+    },
+    {
+      "id": "fullstack-multi-platform",
+      "label": "全栈应用 · 多端 + Node.js",
+      "projectType": "fullstack",
+      "clientForm": "multi-platform",
+      "stackFlavors": [
+        "uni-app",
+        "backend-node",
+        "database",
+        "fullstack"
+      ],
+      "autoAttached": [
+        "vue-base"
+      ],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "对应 flavor 已归档（git tag archive/v1-legacy），首版不随模板安装；需要时从该标签检出接入。",
+      "installable": false,
+      "archived": true
+    },
+    {
+      "id": "data-intensive",
+      "label": "数据密集型应用 · Node + 数据库",
+      "projectType": "data-intensive",
+      "clientForm": "web",
+      "stackFlavors": [
+        "backend-node",
+        "database"
+      ],
+      "autoAttached": [],
+      "maturity": "reference",
+      "recommended": false,
+      "note": "以数据建模、迁移、缓存队列为核心的服务端应用。"
+    }
+  ]
+}

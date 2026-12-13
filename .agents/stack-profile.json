@@ -1,14 +1,26 @@
 {
   "entryPoint": "AGENTS.md",
   "commandPrefix": "dev-",
+  "profile": "standard",
+  "tools": [
+    "claude",
+    "codex"
+  ],
+  "hooksEnabled": true,
+  "projectType": null,
+  "clientForm": null,
+  "preset": null,
+  "maturity": null,
   "flavors": [
-    "vue-base",
-    "admin-naive",
+    "vue-admin",
     "backend-python",
     "backend-java",
     "database",
     "fullstack"
   ],
-  "enhancements": [],
-  "updatedAt": "2026-12-12"
+  "enhancements": [
+    "ai-safety"
+  ],
+  "plugins": [],
+  "updatedAt": "2026-12-13"
 }

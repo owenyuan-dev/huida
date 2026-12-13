@@ -17,34 +17,35 @@ const ROOT = process.cwd();
 const STALE_DAYS = 180;
 const PNPM_BUILTINS = new Set([
   'add', 'audit', 'dlx', 'exec', 'i', 'install', 'list', 'outdated',
-  'publish', 'remove', 'rm', 'run', 'store', 'update', 'why', '-r', '--filter',
+  'publish', 'remove', 'rm', 'run', 'store', 'update', 'why', '-r', '-C', '--dir', '--filter',
 ]);
 
 const TARGETS = [
   'AGENTS.md',
   '.codebuddy/rules',
-  '.cursor/rules',
-  '.agents/rules',
-  '.agents/hooks',
   '.agents/workflows',
   '.agents/project',
+  '.agents/changes',
   '.agents/templates',
 ];
 
 const ROOT_PREFIXES = [
   '.agents/',
   '.codebuddy/',
-  '.cursor/',
   '.claude/',
+  '.cursor/',
   '.trae/',
   'apps/',
   'packages/',
   'server/',
   'web/',
   'mcp_server/',
+  'gateway-java/',
+  'docs-site/',
   'eval/',
   'infra/',
   'prisma/',
+  'drizzle/',
   'config/',
   'docs/',
   'scripts/',
@@ -122,7 +123,15 @@ function getPackageScripts() {
 }
 
 function main() {
+  // 母仓使用 shared/ 而非 .agents/；本巡检只针对 init 后的目标项目
+  if (!fs.existsSync(path.join(ROOT, '.agents')) && fs.existsSync(path.join(ROOT, 'shared', 'AGENTS.md'))) {
+    console.log('[check:rules] 母仓模式：路径巡检针对生成项目，跳过。');
+    return;
+  }
   const allow = loadAllowlist();
+  // 脚手架模式：新接入项目的 .agents/project 尚未按实际重写，路径 / 脚本引用先按 warning 提示；
+  // 删除 .agents/.scaffold 后自动转为硬门禁。
+  const scaffold = process.argv.includes('--scaffold') || fs.existsSync(path.join(ROOT, '.agents', '.scaffold'));
   const ctx = {
     now: Date.now(),
     allowPaths: new Set(allow.paths),
@@ -130,6 +139,7 @@ function main() {
     packageScripts: getPackageScripts(),
     errors: [],
     warnings: [],
+    scaffold,
   };
 
   const files = [...new Set(TARGETS.flatMap(t => walk(t)))];
@@ -143,7 +153,7 @@ function main() {
       const token = normalizeToken(match[1]);
       if (!looksLikeRepoPath(token) || ctx.allowPaths.has(token)) continue;
       if (!existsInRepo(token)) {
-        ctx.errors.push(`${rel}: 路径不存在 \`${token}\``);
+        (ctx.scaffold ? ctx.warnings : ctx.errors).push(`${rel}: 路径不存在 \`${token}\``);
       }
     }
 
@@ -152,7 +162,7 @@ function main() {
         const script = match[1];
         if (script.endsWith(':') || PNPM_BUILTINS.has(script) || ctx.allowScripts.has(script)) continue;
         if (!ctx.packageScripts.has(script)) {
-          ctx.errors.push(`${rel}: pnpm 脚本不存在 \`pnpm ${script}\`（根 package.json 未定义）`);
+          (ctx.scaffold ? ctx.warnings : ctx.errors).push(`${rel}: pnpm 脚本不存在 \`pnpm ${script}\`（根 package.json 未定义）`);
         }
       }
     }
@@ -168,7 +178,7 @@ function main() {
 
   for (const w of ctx.warnings) console.warn(`[warn] ${w}`);
   for (const e of ctx.errors) console.error(`[error] ${e}`);
-  console.log(`[check:rules] 扫描 ${files.length} 个文件 / ${inlineCount} 处行内引用，errors=${ctx.errors.length} warnings=${ctx.warnings.length}`);
+  console.log(`[check:rules] 扫描 ${files.length} 个文件 / ${inlineCount} 处行内引用，errors=${ctx.errors.length} warnings=${ctx.warnings.length}${ctx.scaffold ? '（脚手架模式：删除 .agents/.scaffold 转硬门禁）' : ''}`);
   if (ctx.errors.length > 0) process.exitCode = 1;
 }
 

@@ -1,0 +1,11 @@
+{
+  "_note": "契约副本同步配置。默认空 files = opt-in，不启用。backendRepo 指向后端契约仓；anchor.ref 为空时自动取最新 contract-* tag，无 tag 用 branch。files.src 是后端仓内路径，files.dest 是本仓生成副本路径（禁手改）。",
+  "backendRepo": "../<backend-repo>",
+  "anchor": {
+    "ref": null,
+    "tagPattern": "contract-*",
+    "branch": "main"
+  },
+  "manifestOut": "contracts/MANIFEST.json",
+  "files": []
+}

@@ -135,7 +135,7 @@ function render(month, s) {
 
   L.push('## 5. 规则回流建议');
   L.push('');
-  L.push('将本节高频违规反馈到 `.agents/skills` / `.agents/workflows`，再用 `pnpm check:adapters` 同步两端 adapter。');
+  L.push('将本节高频违规反馈到 `.agents/skills`，再用 `npm run check:adapters` 校验各端 adapter 一致性。');
   L.push('');
 
   return L.join('\n');

@@ -47,22 +47,22 @@ function main() {
     warnings.push({
       rule: 'High Risk',
       detail: highRiskFiles.map(f => f.replace(/\\/g, '/')).join(','),
-      msg: `[High Risk] 本次改动触及高风险文件：\n${highRiskFiles.map(f => `    - ${f.replace(/\\/g, '/')}`).join('\n')}\n  收尾输出必须包含 Impact Scope / Risks / Tests & Validation / Human Review Focus。`,
+      msg: `[High Risk] 本次改动触及高风险文件：\n${highRiskFiles.map(f => `    - ${f.replace(/\\/g, '/')}`).join('\n')}\n  收尾输出必须包含 Risks & Compatibility / Tests & Validation / Human Review Focus。`,
     });
   }
 
   if (codeFiles.length > 0) {
     warnings.push({
-      rule: 'code-review 自审',
+      rule: 'dev-review 自审',
       detail: `${codeFiles.length} code files changed`,
-      msg: `[dev-code-review] 检测到 ${codeFiles.length} 个代码文件变更，结束前请按 .agents/skills/dev-code-review/SKILL.md 完成安全/并发/正确性/可维护性/测试五维自审。`,
+      msg: `[dev-review] 检测到 ${codeFiles.length} 个代码文件变更，结束前请按 .agents/skills/dev-review/SKILL.md 完成六维自审（[CRITICAL] 清零）。`,
     });
   }
 
   if (files.length > 0) {
     warnings.push({
       rule: '输出五项齐全',
-      msg: '[Stop] 确认交付五项齐全：Summary / Changed Files / Risks & Compatibility / Tests & Validation / Human Review Focus。',
+      msg: '[Stop] 确认交付五项齐全：Summary / Changed Files / Risks & Compatibility / Tests & Validation / Human Review Focus（测试档位见 .agents/skills/testing-qa/SKILL.md）。',
     });
   }
 

@@ -1,6 +1,6 @@
 {
   "$schema": "https://developers.openai.com/codex/hooks",
-  "comment": "Codex Hooks 配置。matcher 字段随版本变化，落地时以 /hooks 显示的事件结构为准。非 managed hook 需 trust 后运行。脚本第一阶段只提示（exit 0）。详见 .agents/hooks/settings-examples.md",
+  "comment": "Codex Hooks 配置。matcher 字段随版本变化，落地时以 /hooks 显示的事件结构为准。非 managed hook 需 trust 后运行。post-edit-check 与 scan-sensitive 命中确定性红线返回 exit 2 硬阻断。",
   "UserPromptSubmit": [
     {
       "hooks": [

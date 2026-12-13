@@ -1,0 +1,138 @@
+{
+  "version": 1,
+  "description": "各 flavor 的识别签名与规则模式。scan-project.mjs 用它识别技术栈，post-edit-check.mjs 用它加载判定规则。新增 flavor 只需在此登记，无需改脚本。",
+  "_note": "所有模式均为数据而非代码；未安装对应 flavor 时相关规则不启用。browserGlobals / forbiddenDirectApis 为正则源，由脚本按 flavor 合并。",
+  "flavors": {
+    "vue-admin": {
+      "detect": {
+        "deps": ["vue", "naive-ui"],
+        "files": ["src/router/index.ts", "src/router/index.js"]
+      },
+      "componentExt": ".vue",
+      "componentScriptStyle": "<script setup lang=\"ts\">",
+      "stateLibs": ["pinia"],
+      "uiLibPrefix": "N"
+    },
+    "vue-base": {
+      "detect": {
+        "deps": ["vue"],
+        "files": []
+      },
+      "componentExt": ".vue",
+      "componentScriptStyle": "<script setup lang=\"ts\">",
+      "stateLibs": ["pinia"]
+    },
+    "admin-naive": {
+      "detect": {
+        "deps": ["naive-ui"],
+        "files": ["src/router/index.ts", "src/router/index.js"]
+      },
+      "uiLibPrefix": "N"
+    },
+    "uni-app": {
+      "detect": {
+        "deps": ["@dcloudio/uni-app"],
+        "files": ["src/pages.json", "src/manifest.json"]
+      },
+      "forbiddenDirectApis": ["uni\\.request\\s*\\("],
+      "browserGlobals": ["window", "document", "localStorage"],
+      "routeConfigFiles": ["pages.config.ts", "manifest.config.ts"],
+      "pageDirs": ["src/pages/", "src/subPackages/"],
+      "nativeBridgeDir": "nativeBridge",
+      "generatedFiles": ["src/pages.json", "src/manifest.json"]
+    },
+    "react-nextjs": {
+      "detect": {
+        "deps": ["next", "react"],
+        "files": []
+      },
+      "generatedFiles": [".next/"]
+    },
+    "backend-node": {
+      "detect": {
+        "deps": ["fastify", "@nestjs/core", "typescript"],
+        "files": []
+      }
+    },
+    "backend-python": {
+      "detect": {
+        "deps": [],
+        "files": ["pyproject.toml"]
+      }
+    },
+    "backend-java": {
+      "detect": {
+        "deps": [],
+        "files": ["pom.xml"]
+      }
+    },
+    "database": {
+      "detect": {
+        "deps": ["prisma", "@prisma/client", "drizzle-orm", "pg", "psycopg", "pgvector"],
+        "files": ["drizzle.config.ts"]
+      },
+      "ormExts": [".prisma"],
+      "migrationDirs": ["migrations/", "drizzle/"]
+    },
+    "fullstack": {
+      "detect": {
+        "deps": [],
+        "files": ["packages/contract"]
+      },
+      "generatedFiles": ["packages/contract/dist/"]
+    }
+  },
+  "httpLibSignatures": {
+    "Alova": ["alova"],
+    "axios": ["axios"]
+  },
+  "uiLibSignatures": {
+    "uview-plus": ["uview-plus"],
+    "naive-ui": ["naive-ui"],
+    "element-plus": ["element-plus"],
+    "antd": ["antd"]
+  },
+  "cssSignatures": {
+    "UnoCSS": ["unocss"],
+    "SCSS": ["sass"]
+  },
+  "routingSignatures": {
+    "pages.json + uni.*": ["@dcloudio/uni-app"],
+    "vue-router": ["vue-router"]
+  },
+  "uiLibPrefixes": {
+    "uview-plus": "up-",
+    "naive-ui": "N"
+  },
+  "storeLayerSignatures": {
+    "pinia-plugin-persistedstate": ["pinia-plugin-persistedstate"],
+    "uniStorage(推测)": ["@dcloudio/uni-app"],
+    "pinia(无持久化)": ["pinia"]
+  },
+  "httpLayerPaths": {
+    "Alova": "src/http/alova.ts",
+    "axios": "src/api/request.ts"
+  },
+  "httpCallerPatterns": {
+    "Alova": "http.Get",
+    "axios": "request.get"
+  },
+  "platformsByFlavor": {
+    "uni-app": "H5/MP-WEIXIN/APP-PLUS/APP-HARMONY",
+    "admin-naive": "浏览器 SPA",
+    "react-nextjs": "浏览器 / SSR"
+  },
+  "generatedFileChecks": [
+    ["src/pages.json", "pages.json(生成，禁手改)"],
+    ["src/manifest.json", "manifest.json(生成，禁手改)"],
+    ["pages.config.ts", "pages.json 源"],
+    ["manifest.config.ts", "manifest.json 源"],
+    ["src/types", "openapi 生成类型(禁手改)"],
+    ["env/.env.project", "项目环境配置(脚本生成)"],
+    ["src/Info.plist", "iOS 配置(生成)"],
+    ["src/androidPrivacy.json", "Android 隐私(生成)"],
+    ["uno.config.ts", null],
+    ["vite.config.ts", null]
+  ],
+  "domainDirs": ["src/subPackages", "src/views", "src/pages", "src/api"]
+}
