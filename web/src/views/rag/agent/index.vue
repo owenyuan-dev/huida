@@ -129,7 +129,16 @@
               </div>
 
               <!-- 回复正文 -->
-              <div class="answer-text">{{ msg.content || (msg.streaming ? '' : '（无文本输出）') }}</div>
+              <div class="answer-text">
+                {{
+                  msg.content ||
+                  (msg.streaming
+                    ? ''
+                    : msg.approval
+                      ? '已核对企业制度并提交待审批工单，请通过下方审批卡片或审批工作台复核后继续：'
+                      : '（无文本输出）')
+                }}
+              </div>
 
               <!-- 内联 HITL 人工审批卡片 -->
               <div v-if="msg.approval" class="hitl-banner mt-3">
@@ -190,7 +199,7 @@
                   size="tiny"
                   secondary
                   type="info"
-                  @click="selectInspectMessage(msg)"
+                  @click="selectInspectMessage(msg, 'citations')"
                 >
                   查看 {{ msg.citations.length }} 条制度引用
                 </n-button>
@@ -199,7 +208,7 @@
                   size="tiny"
                   secondary
                   type="primary"
-                  @click="selectInspectMessage(msg)"
+                  @click="selectInspectMessage(msg, 'sql')"
                 >
                   查看 SQL 与数据图表
                 </n-button>
@@ -245,7 +254,7 @@
           发送提问后，此处实时呈现只读 SQL、聚合图表与密级过滤后的文档引用原文。
         </div>
 
-        <n-tabs v-else type="line" size="small">
+        <n-tabs v-else v-model:value="activeInspectTab" type="line" size="small">
           <n-tab-pane name="sql" tab="SQL 与图表">
             <div v-if="!inspectedMsg.sqlResult" class="text-xs text-gray-400 py-6 text-center">
               本轮对话未调用 Text2SQL 分析引擎。
@@ -364,6 +373,7 @@
   const selectedKbIds = ref<number[]>([]);
   const messages = ref<CopilotMessage[]>([]);
   const inspectedMsg = ref<CopilotMessage | null>(null);
+  const activeInspectTab = ref<'sql' | 'citations'>('sql');
   const queryInput = ref('');
   const threadId = ref('');
   const streaming = ref(false);
@@ -509,8 +519,15 @@
     }
   );
 
-  function selectInspectMessage(msg: CopilotMessage) {
+  function selectInspectMessage(msg: CopilotMessage, tab?: 'sql' | 'citations') {
     inspectedMsg.value = msg;
+    if (tab) {
+      activeInspectTab.value = tab;
+    } else if (!msg.sqlResult && msg.citations.length > 0) {
+      activeInspectTab.value = 'citations';
+    } else {
+      activeInspectTab.value = 'sql';
+    }
     nextTick(() => renderChart());
   }
 
@@ -639,9 +656,13 @@
           },
           onCitations: (data) => {
             assistantMsg.citations = data.citations || [];
+            if (!assistantMsg.sqlResult && assistantMsg.citations.length > 0) {
+              activeInspectTab.value = 'citations';
+            }
           },
           onSqlResult: (data) => {
             assistantMsg.sqlResult = data;
+            activeInspectTab.value = 'sql';
             nextTick(() => renderChart());
           },
           onApprovalRequired: (data) => {
