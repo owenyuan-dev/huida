@@ -52,7 +52,7 @@ function readRel(relPath) {
 }
 
 const SCAN_PREFIXES = ['src/', 'apps/', 'packages/', 'server/', 'web/', 'mcp_server/', 'gateway-java/', 'eval/', 'migrations/', 'prisma/', 'drizzle/', 'db/'];
-const SECRET_SKIP_RE = /(?:^|\/)(?:sensitive-patterns\.mjs|.*\.example|.*\.md|.*\.lock)$|\.test\.|\.spec\./i;
+const SECRET_SKIP_RE = /(?:^|\/)(?:sensitive-patterns\.mjs|.*\.example|.*\.md|.*\.lock|test_[^/]+\.py|[^/]+_test\.py)$|\.test\.|\.spec\./i;
 
 function norm(f) {
   return f.replace(/\\/g, '/');
@@ -60,7 +60,15 @@ function norm(f) {
 
 function isScannable(f) {
   const n = norm(f);
-  if (n.includes('node_modules/') || n.includes('/dist/') || n.includes('/.next/')) return false;
+  if (
+    n.includes('node_modules/') ||
+    n.includes('/dist/') ||
+    n.includes('/.next/') ||
+    n.includes('/.venv/') ||
+    n.includes('/__pycache__/')
+  ) {
+    return false;
+  }
   return SCAN_PREFIXES.some(p => n.startsWith(p));
 }
 
@@ -166,7 +174,7 @@ function main() {
         detail: '.env.production',
         msg: `[密钥红线] ${n}：严禁修改或提交生产环境变量文件`,
       });
-    } else if (!SECRET_SKIP_RE.test(n) && !n.includes('node_modules/')) {
+    } else if (!SECRET_SKIP_RE.test(n) && !n.includes('node_modules/') && !n.includes('/.venv/') && !n.includes('/__pycache__/')) {
       const content = readRel(n);
       if (content) {
         const secretHits = findSensitiveHits(content, CODE_SENSITIVE_PATTERNS);

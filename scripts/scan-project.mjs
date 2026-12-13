@@ -10,6 +10,7 @@
 import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import process from 'node:process';
+import { loadFlavorCatalog } from './ai-hooks/lib/stack-patterns.mjs';
 
 const ROOT = process.argv[2] || process.cwd();
 const has = (p) => existsSync(p);
@@ -38,21 +39,28 @@ if (has(pkgPath)) {
   } catch { result.hints.push('package.json 解析失败'); }
 }
 
-// 2. 判定 flavor + 技术栈
-if (deps['@dcloudio/uni-app'] || has(join(ROOT, 'src/pages.json')) || has(join(ROOT, 'src/manifest.json'))) {
-  result.flavor.push('uni-app');
-}
-if (deps['naive-ui'] || has(join(ROOT, 'src/router/index.ts')) || has(join(ROOT, 'src/router/index.js'))) {
-  result.flavor.push('admin-naive');
+// 2. 判定 flavor + 技术栈（识别签名来自 .agents/presets/flavor-patterns.json）
+const catalog = loadFlavorCatalog(ROOT);
+
+function matchSignature(signatures) {
+  for (const [label, keys] of Object.entries(signatures || {})) {
+    if (keys.some(k => deps[k])) return label;
+  }
+  return null;
 }
 
-const httpLib = deps.alova ? 'Alova' : deps.axios ? 'axios' : null;
-const uiLib = deps['uview-plus'] ? 'uview-plus' : deps['naive-ui'] ? 'naive-ui' : deps['element-plus'] ? 'element-plus' : deps.antd ? 'antd' : null;
-const storeLayer = deps['pinia-plugin-persistedstate'] ? 'pinia-plugin-persistedstate'
-                 : deps['@dcloudio/uni-app'] ? 'uniStorage(推测)'
-                 : deps.pinia ? 'pinia(无持久化)' : null;
-const routing = deps['@dcloudio/uni-app'] ? 'pages.json + uni.*' : deps['vue-router'] ? 'vue-router' : null;
-const css = deps.unocss ? 'UnoCSS' : deps.sass ? 'SCSS' : null;
+for (const [name, cfg] of Object.entries(catalog.flavors || {})) {
+  const sig = cfg.detect || {};
+  const depHit = (sig.deps || []).some(d => deps[d]);
+  const fileHit = (sig.files || []).some(f => has(join(ROOT, f)));
+  if (depHit || fileHit) result.flavor.push(name);
+}
+
+const httpLib = matchSignature(catalog.httpLibSignatures);
+const uiLib = matchSignature(catalog.uiLibSignatures);
+const storeLayer = matchSignature(catalog.storeLayerSignatures);
+const routing = matchSignature(catalog.routingSignatures);
+const css = matchSignature(catalog.cssSignatures);
 
 result.techStack.httpLib = httpLib;
 result.techStack.uiLib = uiLib;
@@ -62,27 +70,16 @@ result.techStack.css = css;
 
 // 直接映射占位符填值
 result.placeholders['<HTTP_LIB>'] = httpLib || '<待确认>';
-result.placeholders['<HTTP_LAYER>'] = httpLib === 'Alova' ? 'src/http/alova.ts' : httpLib === 'axios' ? 'src/api/request.ts' : '<待确认>';
-result.placeholders['<HTTP_CALLER>'] = httpLib === 'Alova' ? 'http.Get' : httpLib === 'axios' ? 'request.get' : '<待确认>';
+result.placeholders['<HTTP_LAYER>'] = catalog.httpLayerPaths?.[httpLib] || '<待确认>';
+result.placeholders['<HTTP_CALLER>'] = catalog.httpCallerPatterns?.[httpLib] || '<待确认>';
 result.placeholders['<UI_LIB>'] = uiLib || '<待确认>';
-result.placeholders['<UI_LIB_PREFIX>'] = deps['uview-plus'] ? 'up-' : deps['naive-ui'] ? 'N' : '<待确认>';
+result.placeholders['<UI_LIB_PREFIX>'] = catalog.uiLibPrefixes?.[uiLib] || '<待确认>';
 result.placeholders['<STORE_LAYER>'] = storeLayer || '<待确认>';
 result.placeholders['<ROUTING>'] = routing || '<待确认>';
-result.placeholders['<PLATFORMS>'] = result.flavor.includes('uni-app') ? 'H5/MP-WEIXIN/APP-PLUS/APP-HARMONY' : '浏览器 SPA';
+result.placeholders['<PLATFORMS>'] = result.flavor.map(f => catalog.platformsByFlavor?.[f]).filter(Boolean).join(' / ') || '浏览器 SPA';
 
 // 3. 关键文件 → 生成文件清单 + flavor 辅证
-const checks = [
-  ['src/pages.json', 'pages.json(生成，禁手改)'],
-  ['src/manifest.json', 'manifest.json(生成，禁手改)'],
-  ['pages.config.ts', 'pages.json 源'],
-  ['manifest.config.ts', 'manifest.json 源'],
-  ['src/types', 'openapi 生成类型(禁手改)'],
-  ['env/.env.project', '项目环境配置(脚本生成)'],
-  ['src/Info.plist', 'iOS 配置(生成)'],
-  ['src/androidPrivacy.json', 'Android 隐私(生成)'],
-  ['uno.config.ts', null],
-  ['vite.config.ts', null],
-];
+const checks = catalog.generatedFileChecks || [];
 for (const [rel, gen] of checks) {
   if (has(join(ROOT, rel)) && gen) result.genFiles.push(gen);
 }
@@ -96,13 +93,13 @@ if (has(srcDir)) {
 
 // 5. 业务模块推断
 const domains = new Set();
-for (const d of dirs(join(ROOT, 'src/subPackages'))) domains.add(d);     // uni-app 分包
-for (const d of dirs(join(ROOT, 'src/views'))) domains.add(d);            // admin 视图
-for (const d of dirs(join(ROOT, 'src/pages'))) domains.add(d);            // uni-app 主包页面
-const apiDir = join(ROOT, 'src/api');
-if (has(apiDir)) {
-  for (const f of readdirSync(apiDir)) {
-    if (f.endsWith('.ts') || f.endsWith('.js')) domains.add(f.replace(/\.[tj]s$/, ''));
+for (const rel of (catalog.domainDirs || [])) {
+  const abs = join(ROOT, rel);
+  for (const d of dirs(abs)) domains.add(d);
+  if (has(abs)) {
+    for (const f of readdirSync(abs)) {
+      if (f.endsWith('.ts') || f.endsWith('.js')) domains.add(f.replace(/\.[tj]s$/, ''));
+    }
   }
 }
 result.businessDomains = [...domains];
