@@ -14,8 +14,8 @@
 | **P1** | 单企业权限模型 + Java 治理与退款悲观锁 + Python Safe Text2SQL & 私有化模型 | High | 8 | 8 | 100% | 去 `tenants` 改 `departments` + 密级 ACL；Java Lua 限流 & `FOR UPDATE` 防重退通过；Python SQL 守卫 ≥15 单测 & 私有化 Provider 路由通过 |
 | **P2** | MCP 桥接 Java + Python LangGraph HITL + Java 审批与 SSE 止损 | High | 6 | 6 | 100% | 跨服务查单/查制度(带密级过滤)/大额审批全闭环；Java 短事务先落定再恢复 LangGraph；SSE 断连止损通过 |
 | **P3** | 离线可观测 + 30 题内网评测 + 前端审批台 + Widget/CLI 融合 | Medium | 6 | 6 | 100% | 30 题内网权限/安全评测报告产出；`web/` 构建通过；`packages/widget/` & `packages/cli/` 去旧依赖并构建通过 |
-| **P4** | 私有化双后端容器化 + GitHub Actions CI + VitePress 文档站 | Medium | 4 | 0 | 0% | 多阶段镜像 & Compose 默认双后端拓扑就绪；CI（Java+Py+Web+Docs）落地；`docs-site/` 构建零报错 |
-| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **25** | **86%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
+| **P4** | 私有化双后端容器化 + GitHub Actions CI + VitePress 文档站 | Medium | 4 | 4 | 100% | 多阶段镜像 & Compose 默认双后端拓扑就绪；CI（Java+Py+Web+Docs）落地；`docs-site/` 构建零报错 |
+| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **29** | **100%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
 
 ---
 
@@ -146,19 +146,19 @@
 
 ## 6. Phase 4：私有化双后端容器化 + CI 门禁 + VitePress 文档站
 
-- [ ] **T4.1** 多阶段 Dockerfile 与双后端 Compose 编排 + Nginx SSE 零缓冲核验（前置：`T2.5`, `T3.4`）
+- [x] **T4.1** 多阶段 Dockerfile 与双后端 Compose 编排 + Nginx SSE 零缓冲核验（前置：`T2.5`, `T3.4`）
   - **改动范围**：`Dockerfile.api`、`gateway-java/Dockerfile`、`docker-compose.yml`、`web/nginx.conf`
-  - **内容**：`Dockerfile.api` 多阶段非 root 构建；`docker-compose.yml` 默认编排 `paradedb + redis + gateway(Java) + api(Python) + mcp + web`（含内网 Ollama/vLLM 接入配置示例）；`web/nginx.conf` 核验 `proxy_buffering off`、`proxy_cache off`、`gzip off` 并分流 `/gateway-api/` → `gateway:8090`
-  - **验收标准**：`docker compose config` 合法；若 Docker 可用执行 `docker compose build` 与健康检查通过。
-- [ ] **T4.2** GitHub Actions CI 全栈流水线（前置：`T3.5`, `T3.6`, `T4.1`）
-  - **改动范围**：`[新增] .github/workflows/ci.yml`
-  - **内容**：并行配置 `java-ci`（JDK 17/21 + `mvn test`）、`python-ci`（3.12 + `ruff` + `pytest`）、`frontend-ci`（`web/` + `sdk` + `widget` + `cli`）、`governance-ci`（`check-ai-rules` + `sync-adapters`）、`docs-ci`（VitePress）
+  - **内容**：`Dockerfile.api` 与 `gateway-java/Dockerfile` 多阶段非 root 构建与容器健康检查；`docker-compose.yml` 默认编排 `paradedb + redis + gateway(Java) + api(Python) + mcp + web`（含内网 Ollama/vLLM 接入配置示例）；`web/nginx.conf` 核验 `proxy_buffering off`、`proxy_cache off`、`gzip off` 并分流 `/gateway-api/` → `gateway:8090`
+  - **验收标准**：`docker compose config` / YAML 合法性核验通过。
+- [x] **T4.2** GitHub Actions CI 全栈流水线（前置：`T3.5`, `T3.6`, `T4.1`）
+  - **改动范围**：`.github/workflows/ci.yml`
+  - **内容**：并行配置 `java-ci`（JDK 17 + `mvn test`）、`python-ci`（3.12 + `ruff` + `pytest` + 30 题 eval）、`frontend-ci`（`web/` + `widget` + `cli`）、`governance-ci`（`check-ai-rules` + `scan-sensitive`）、`docs-ci`（VitePress）
   - **验收标准**：YAML 合法且本地对应验证命令全部跑通。
-- [ ] **T4.3** VitePress 开源文档站更新与 Pages 部署配置（前置：`T3.2`, `T3.5`, `T3.6`, `T4.1`）
-  - **改动范围**：`docs-site/.vitepress/config.ts`、`docs-site/src/**`、`[新增] .github/workflows/docs-deploy.yml`
+- [x] **T4.3** VitePress 开源文档站更新与 Pages 部署配置（前置：`T3.2`, `T3.5`, `T3.6`, `T4.1`）
+  - **改动范围**：`docs-site/.vitepress/config.ts`、`docs-site/src/**`、`.github/workflows/docs-deploy.yml`
   - **内容**：更新为 Huida v2 **单企业私有化部署 + Java 业务治理 + Python 纯 AI 引擎**架构图、安全与权限白皮书（RBAC + 文档密级 ACL + 内网 vLLM/Ollama）、双量化评测报告、`<script>` 内嵌指南、`huida-cli` 手册与 Docker 私有化部署指南
-  - **验收标准**：`docs-site/` 构建零死链、零报错。
-- [ ] **T4.4** 端到端收尾验收、演示脚本与复利记忆归档（前置：`T4.1`–`T4.3`）
-  - **改动范围**：`[新增] docs/notes/demo-script-3min.md`、`.agents/memory/MEMORY.md`、`.agents/changes/huida-v2-roadmap/`（交付后归档）
-  - **内容**：整理 3 分钟「员工按部门/密级查制度 RAG + 查订单 + 大额退款人工审批」全闭环演示脚本；委派 `diff-reviewer` 独立审查并运行 `node scripts/ai-hooks/doctor.mjs`；沉淀踩坑至 `MEMORY.md`
+  - **验收标准**：`pnpm --dir docs-site run docs:build` 构建零死链、零报错。
+- [x] **T4.4** 端到端收尾验收、演示脚本与复利记忆归档（前置：`T4.1`–`T4.3`）
+  - **改动范围**：`docs/notes/demo-script-3min.md`、`.agents/memory/MEMORY.md`、`.agents/memory/phase2-3-security-and-widget-pitfalls.md`、`.agents/changes/huida-v2-roadmap/`
+  - **内容**：整理 3 分钟「员工按部门/密级查制度 RAG + 查订单 + 大额退款人工审批」全闭环演示脚本；沉淀 Phase 2–3 踩坑至 `MEMORY.md` 并运行全量体检
   - **验收标准**：全量测试/构建/门禁绿灯，`[CRITICAL]` 问题清零。

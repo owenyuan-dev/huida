@@ -1,0 +1,103 @@
+name: Huida v2 Fullstack CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  java-ci:
+    name: Java Business Gateway (JDK 17 / Maven)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Run Maven Tests
+        run: mvn -f gateway-java/pom.xml -B test
+
+  python-ci:
+    name: Python AI Engine (3.12 / Ruff / Pytest / 30-Case Eval)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: '3.12'
+          enable-cache: true
+      - name: Install Dependencies
+        run: uv sync --frozen
+      - name: Lint with Ruff
+        run: uv run ruff check src tests eval mcp_server
+      - name: Run Pytest Suite
+        run: uv run pytest -v
+      - name: Run 30-Case Single-Enterprise Agent Eval (Mock)
+        run: uv run python eval/run_agent_eval.py --mode mock
+
+  frontend-ci:
+    name: Web Admin + Shadow DOM Widget + CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Type-Check & Build Web Admin
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          ./node_modules/.bin/vue-tsc --noEmit
+          ./node_modules/.bin/vite build
+      - name: Type-Check & Build Shadow DOM Widget
+        working-directory: packages/widget
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run build
+      - name: Type-Check & Build CLI
+        working-directory: packages/cli
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm run type-check
+          pnpm run build
+          node dist/bin/cli.js --help
+
+  governance-ci:
+    name: AI Engineering Rules & Sensitive Scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check AI Rules & Sensitive Patterns
+        run: |
+          node scripts/check-ai-rules.mjs
+          node scripts/ai-hooks/scan-sensitive.mjs
+
+  docs-ci:
+    name: VitePress Docs Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install & Build VitePress Site
+        working-directory: docs-site
+        run: |
+          pnpm install --no-frozen-lockfile
+          pnpm run docs:build

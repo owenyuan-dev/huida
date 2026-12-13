@@ -1,33 +1,25 @@
-/*
- * @Date: 2025-12-19 10:48:17
- * @LastEditors: yosan
- * @LastEditTime: 2025-12-22 10:07:38
- * @FilePath: /huida-service/packages/docs/.vitepress/config.ts
- */
 import { defineConfig } from 'vitepress';
 
 export default defineConfig({
-  title: 'Huida Service',
-  description: 'A powerful, open-source RAG knowledge base system',
+  title: 'Huida（慧答）v2',
+  description: '单企业私有化 AI 知识库与业务副驾驶（Java 业务治理 + Python 纯 AI 引擎）',
   srcDir: 'src',
+  ignoreDeadLinks: false,
 
   locales: {
     root: {
       label: 'English',
-      lang: 'en',
+      lang: 'en-US',
       themeConfig: {
         nav: [
           { text: 'Guide', link: '/guide/installation' },
-          { text: 'API', link: '/api/spec' }
+          { text: '中文文档', link: '/zh/' }
         ],
         sidebar: {
           '/guide/': [
             {
-              text: 'Guide',
-              items: [
-                { text: 'Installation', link: '/guide/installation' }
-                // Add more items as they are translated
-              ]
+              text: 'Getting Started',
+              items: [{ text: 'Private Deployment & Quickstart', link: '/guide/installation' }]
             }
           ]
         }
@@ -35,42 +27,44 @@ export default defineConfig({
     },
     zh: {
       label: '简体中文',
-      lang: 'zh',
+      lang: 'zh-CN',
       link: '/zh/',
       themeConfig: {
         nav: [
-          { text: '指南', link: '/zh/guide/installation' },
-          { text: 'API', link: '/zh/api/spec' },
-          { text: '审计报告', link: '/zh/report/audit' }
+          { text: '架构与安全', link: '/zh/guide/architecture' },
+          { text: '私有化部署', link: '/zh/guide/deployment' },
+          { text: '嵌入与 CLI', link: '/zh/guide/development' },
+          { text: 'API 契约', link: '/zh/api/spec' },
+          { text: '双评测报告', link: '/zh/report/audit' }
         ],
         sidebar: {
           '/zh/guide/': [
             {
-              text: '基础指南',
+              text: '快速上手',
               items: [
-                { text: '安装', link: '/zh/guide/installation' },
-                { text: '快速开始', link: '/zh/guide/development' },
-                { text: '部署', link: '/zh/guide/deployment' }
+                { text: '安装与启动', link: '/zh/guide/installation' },
+                { text: '私有化容器部署', link: '/zh/guide/deployment' },
+                { text: '挂件嵌入与 CLI 灌库', link: '/zh/guide/development' }
               ]
             },
             {
-              text: '核心架构',
+              text: '核心架构与安全',
               items: [
-                { text: '架构设计', link: '/zh/guide/architecture' },
-                { text: '项目结构', link: '/zh/guide/structure' }
+                { text: '双后端架构与安全白皮书', link: '/zh/guide/architecture' },
+                { text: '仓库目录结构', link: '/zh/guide/structure' }
               ]
             }
           ],
           '/zh/api/': [
             {
-              text: 'API 文档',
-              items: [{ text: '接口规范', link: '/zh/api/spec' }]
+              text: '跨服务契约',
+              items: [{ text: 'Java 网关与 Python AI 接口规范', link: '/zh/api/spec' }]
             }
           ],
           '/zh/report/': [
             {
-              text: '项目报告',
-              items: [{ text: '审计报告', link: '/zh/report/audit' }]
+              text: '量化评测',
+              items: [{ text: 'RAG 消融与 30 题 Agent 安全评测', link: '/zh/report/audit' }]
             }
           ]
         }
@@ -79,8 +73,6 @@ export default defineConfig({
   },
 
   themeConfig: {
-    socialLinks: [{ icon: 'github', link: 'https://github.com/your-repo/huida-service' }],
-
     search: {
       provider: 'local'
     }

@@ -1,100 +1,46 @@
-# 部署文档 (Deployment Guide)
+# 私有化容器部署指南
 
-## 1. 环境要求 (Prerequisites)
+## 1. 一键启动默认双后端拓扑
 
-- **操作系统**: Linux (Ubuntu 20.04+), macOS, Windows (WSL2)
-- **Node.js**: >= 20.19.0
-- **包管理器**: pnpm >= 10.5.0
-- **PostgreSQL**: >= 15 (需安装 `pgvector` 扩展)
-
-## 2. 构建与启动 (Build & Start)
-
-### 步骤 1: 安装依赖
-
-在项目根目录执行：
+根目录 `docker-compose.yml` 默认编排 6 个核心容器：
+- `paradedb`（PostgreSQL 18 + pgvector + ParadeDB 中文 BM25，初始化加载 `schema.sql` 与 `agent_biz_schema.sql`）
+- `redis`（Redis 7，支撑 Java Reactive Lua 原子令牌桶限流）
+- `gateway`（Spring Boot 3.4 WebFlux 非 root 镜像，`:8090`）
+- `api`（Python 3.12 多阶段非 root 镜像，`:8000`）
+- `mcp`（FastMCP 业务桥接，`:8020`）
+- `web`（Nginx + Vue 3，`:8088`，已配置 `/gateway-api/` 与 `/rag-api/` SSE 零缓冲反代）
 
 ```bash
-pnpm install
-```
-
-### 步骤 2: 构建项目
-
-```bash
-pnpm build
-```
-
-此命令会触发所有子包的构建。
-
-### 步骤 3: 启动数据库
-
-确保已安装并运行 PostgreSQL (15+)，并启用 `vector` 扩展。
-
-```sql
-CREATE DATABASE huida_db;
-\c huida_db
-CREATE EXTENSION IF NOT EXISTS vector;
-```
-
-初始化数据库 Schema：
-
-```bash
-pnpm --filter @huida/core db:push
-```
-
-### 步骤 4: 启动后端服务
-
-```bash
-cd packages/backend-open
-# 复制并配置环境变量
 cp .env.example .env
-# 启动服务
-pnpm start
+# 务必替换生产密钥：GATEWAY_JWT_SECRET、INTERNAL_API_TOKEN、ADMIN_API_KEY
+docker compose up -d --build
 ```
 
-> 生产环境建议使用 PM2: `pm2 start dist/index.js --name huida-backend`
+## 2. Nginx SSE 零缓冲反代配置核验
 
-### 步骤 5: 部署管理后台 (Admin Console)
+`web/nginx.conf` 对 `/gateway-api/` 与 `/rag-api/` 均强制启用：
+- `proxy_http_version 1.1;`
+- `proxy_set_header Connection "";`
+- `proxy_buffering off;`
+- `proxy_cache off;`
+- `gzip off;`
+- `proxy_read_timeout 300s;`
 
-管理后台是纯静态前端项目。
+确保 LLM Token 流与 HITL 挂起事件毫秒级透传至浏览器，无攒包延迟。
 
-```bash
-cd packages/admin-console
-pnpm build
+## 3. 纯内网 Air-Gapped 本地推理切换（vLLM / Ollama）
+
+无需改动任何代码，在 `.env` 中切换即可：
+
+```env
+LLM_PROVIDER=local_openai
+EMBEDDING_PROVIDER=local_openai
+OCR_PROVIDER=local_openai
+LOCAL_OPENAI_BASE_URL=http://10.0.0.20:11434/v1
+LOCAL_OPENAI_LLM_MODEL=qwen2.5:14b
+LOCAL_OPENAI_EMBEDDING_MODEL=bge-m3
+LOCAL_OPENAI_OCR_MODEL=qwen2.5vl:7b
+
+# Langfuse 默认指向内网地址；未配置 Key 时自动静默降级为本地结构化脱敏审计日志
+LANGFUSE_HOST=http://127.0.0.1:3000
 ```
-
-构建产物位于 `packages/admin-console/dist`。您可以将其部署到 Nginx 或任何静态文件托管服务。
-
-### 步骤 6: 部署前端挂件 (Frontend Widget)
-
-前端构建产物位于 `packages/frontend-widget/dist/ai-chat-widget.umd.js`。
-将此文件上传至 CDN 或静态文件服务器，并在您的网站 HTML 中引用：
-
-```html
-<script src="https://your-cdn.com/ai-chat-widget.umd.js"></script>
-<ai-chat-widget></ai-chat-widget>
-```
-
-## 3. 配置参数 (.env)
-
-在 `packages/backend-open/.env` 中配置：
-
-```ini
-# 服务端口
-PORT=3000
-
-# 数据库连接 (PostgreSQL)
-DATABASE_URL="postgresql://user:password@localhost:5432/huida_db?schema=public"
-
-# JWT 密钥
-JWT_SECRET="your-super-secret-key"
-
-# OpenAI / LLM 配置
-OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxx
-OPENAI_BASE_URL=https://api.openai.com/v1
-OPENAI_MODEL=gpt-3.5-turbo
-```
-
-## 4. 监控与日志 (Monitoring & Logs)
-
-- **日志**: 默认输出到 stdout (控制台)。生产环境建议使用 `pino-pretty` 或直接通过 Docker logs 收集。
-- **健康检查**: 可通过 `GET /` 监控服务存活状态。

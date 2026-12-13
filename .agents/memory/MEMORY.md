@@ -15,6 +15,7 @@
 
 ## 业务 / 技术域
 
+- [Phase 2 & 3 安全、契约与前端挂件踩坑](phase2-3-security-and-widget-pitfalls.md) — MCP ContextVar 防提权、Java/Vue Auth & ECharts 契约对齐、Shadow DOM `?inline` CSS + DOMPurify + `reactive()` 流式更新、pnpm v11 `allowBuilds` 与内网 Langfuse 默认值
 - [Phase 1 工具链与 sqlglot 30.40 踩坑](phase1-toolchain-and-sqlglot.md) — `uv --python-preference only-managed`、JDK 17/21 兼容、`sqlglot 30.40` `CurrentVersion` / 括号 JOIN `Table.args["joins"]` / CTE 遮蔽防绕过要点
 
 <!-- 按项目实际技术栈分组。示例主题：认证 · 请求层 · 状态管理 · UI 组件 · 构建 · 平台能力 · 第三方库踩坑 -->

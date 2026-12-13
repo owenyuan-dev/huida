@@ -1,7 +1,8 @@
 # ============================================================
-# Huida（慧答）全栈一键私有化 / 内网交付编排（ParadeDB + Redis + Java 网关 + Python AI + Vue Nginx）
+# Huida（慧答）v2 单企业私有化双后端一键编排拓扑
+# 拓扑：ParadeDB (PG18) + Redis 7 + Java 业务网关 (:8090) + Python AI 引擎 (:8000) + MCP (:8020) + Vue Nginx (:8088)
 # 启动命令：docker compose up -d --build
-# 访问地址：http://127.0.0.1:8088 （Swagger 文档：http://127.0.0.1:8000/docs）
+# 访问入口：http://127.0.0.1:8088 （Nginx 统一分流 /gateway-api/ -> Java, /rag-api/ -> Python）
 # ============================================================
 
 services:
@@ -14,7 +15,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
       POSTGRES_DB: ${POSTGRES_DB:-huida}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pg_data:/var/lib/postgresql
       - ./src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -30,7 +31,7 @@ services:
     container_name: huida-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:
@@ -39,6 +40,31 @@ services:
       timeout: 3s
       retries: 10
 
+  gateway:
+    build:
+      context: ./gateway-java
+      dockerfile: Dockerfile
+    container_name: huida-gateway
+    restart: unless-stopped
+    environment:
+      GATEWAY_PORT: 8090
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-change-me-in-prod-at-least-32-chars-secret-key}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      RAG_ENGINE_BASE_URL: http://api:8000
+      RAG_ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://paradedb:5432/${POSTGRES_DB:-huida}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-huida}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: 6379
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    depends_on:
+      paradedb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   api:
     build:
       context: .
@@ -46,13 +72,16 @@ services:
     container_name: huida-api
     restart: unless-stopped
     env_file:
-      - .env
+      - path: .env
+        required: false
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:-huida_dev_only}@paradedb:5432/${POSTGRES_DB:-huida}
       READONLY_DATABASE_URL: postgresql://readonly_analyst:readonly_dev_only@paradedb:5432/${POSTGRES_DB:-huida}
-      REDIS_URL: redis://redis:6379/0
+      JAVA_BIZ_BASE_URL: http://gateway:8090
+      MCP_SERVER_URL: http://mcp:8020/mcp
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
     ports:
-      - "${API_PORT:-8000}:8000"
+      - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
       - ./data:/app/data
       - ./eval/results:/app/eval/results
@@ -60,6 +89,23 @@ services:
       paradedb:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+
+  mcp:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: huida-mcp
+    restart: unless-stopped
+    command: ["python", "-m", "mcp_server.server"]
+    environment:
+      JAVA_BIZ_BASE_URL: http://gateway:8090
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      MCP_PORT: 8020
+    depends_on:
+      gateway:
         condition: service_healthy
 
   web:
@@ -76,23 +122,23 @@ services:
     depends_on:
       api:
         condition: service_healthy
-
-  # Phase 2 企业治理扩展网关（按需启动：docker compose --profile gateway up -d --build）
-  gateway:
-    profiles: ["gateway"]
-    build:
-      context: ./gateway-java
-      dockerfile: Dockerfile
-    container_name: huida-gateway
-    restart: unless-stopped
-    environment:
-      GATEWAY_PORT: 8090
-      RAG_ENGINE_BASE_URL: http://api:8000
-    ports:
-      - "${GATEWAY_PORT:-8090}:8090"
-    depends_on:
-      api:
+      gateway:
         condition: service_healthy
+
+  # ============================================================
+  # 可选：纯内网 Air-Gapped 本地推理底座（Ollama / vLLM）
+  # 启用方式：docker compose --profile local-llm up -d
+  # 并在 .env 中设置 LLM_PROVIDER=local_openai 与 LOCAL_OPENAI_BASE_URL=http://ollama:11434/v1
+  # ============================================================
+  # ollama:
+  #   profiles: ["local-llm"]
+  #   image: ollama/ollama:latest
+  #   container_name: huida-ollama
+  #   restart: unless-stopped
+  #   volumes:
+  #     - ollama_data:/root/.ollama
+  #   ports:
+  #     - "127.0.0.1:11434:11434"
 
 volumes:
   pg_data:

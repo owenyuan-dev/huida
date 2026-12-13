@@ -1,106 +1,35 @@
-# 项目架构 (Project Architecture)
+# 双后端架构与安全白皮书
 
-## 1. 系统整体架构图 (System Architecture)
+## 1. 为什么选择「单企业私有化 + Java/Python 双后端」
 
-```mermaid
-graph TD
-    User[用户 (User)]
-    Admin[管理员 (Admin)]
-    
-    subgraph Frontend
-        Web[管理后台 (Admin Console)]
-        Widget[AI 聊天挂件 (Frontend Widget)]
-        UniApp[多端应用 (UniApp Plugin)]
-    end
-    
-    subgraph Backend
-        API[后端 API (Backend Open)]
-        Core[核心服务 (Core Service)]
-    end
-    
-    subgraph Infrastructure
-        DB[(PostgreSQL)]
-        VectorDB[(pgvector)]
-        LLM[大语言模型 (LLM)]
-    end
+参考 Onyx、RAGFlow、MaxKB 等开源企业知识库工程实践，真实企业内部知识库的核心诉求是 **数据不出内网、权限零越界、业务强一致、部署轻量化**：
 
-    User --> Widget
-    User --> UniApp
-    Admin --> Web
-    
-    Web --> |HTTP/REST| API
-    Widget --> |HTTP/REST| API
-    UniApp --> |HTTP/REST| API
-    
-    API --> Core
-    Core --> |ORM| DB
-    Core --> |Vector Search| VectorDB
-    Core --> |Inference| LLM
-```
+1. **Java 业务治理核心（`gateway-java/`，Spring Boot 3.4 WebFlux `:8090`）**：
+   - 统一外部入口 BFF：JWT 鉴权、部门 RBAC 与最高密级派生（`allowed_departments`、`max_security_level`）；
+   - Reactive Redis 原子 Lua 令牌桶限流（无 `.block()`，Redis 故障自动优雅降级）；
+   - 核心业务表（`departments` / `products` / `orders` / `approval_tasks`）**唯一写主**，退款使用 `@Transactional(rollbackFor = Exception.class)` + `SELECT ... FOR UPDATE` 悲观锁 + `BigDecimal` + 部分唯一索引防重退；
+   - 人工审批工作台：先在 `boundedElastic` 短事务内落定订单与审批单，事务提交后再非阻塞回调 Python 恢复 LangGraph 会话。
+2. **Python 纯 AI 引擎（`src/huida/`，FastAPI + Python 3.12 `:8000`）**：
+   - Hybrid RAG（OCR / 父子分块 / pgvector + ParadeDB BM25 + RRF + Cross-Encoder Rerank），检索 SQL 强制下推 `department_code` 与 `security_level <= :max_security_level` 前置硬过滤；
+   - Safe Text2SQL：`sqlglot` AST 只读白名单 + 强制 `Paren` 包裹注入 `department_code IN (...)`（防 `OR 1=1` 与 CTE 遮蔽）+ `readonly_analyst` 只读连接池 + 5s 超时；
+   - LangGraph 多智能体编排与 `AsyncPostgresSaver` HITL `interrupt()` / `Command(resume)` + 客户端断连即停止损；
+   - OpenAI 兼容模型层：支持一键切换内网 `vLLM / Ollama`（`local_openai`）。
+3. **独立 MCP 业务桥接（`mcp_server/server.py` `:8020`）**：
+   - 纯异步 `httpx.AsyncClient` 桥接 Java `/internal/v1/*` 内部签名 API，零直连数据库；
+   - 部门权限与发起人收口至服务端 `ContextVar`，绝不暴露给 LLM 自由伪造。
 
-## 2. 技术栈说明 (Tech Stack)
+## 2. 组织角色与三级文档密级矩阵
 
-### 后端 (Backend)
+| 角色 | 可访问部门 | 最高文档密级 | 审批权限 |
+| :--- | :--- | :---: | :--- |
+| `ROLE_ADMIN` | `["*"]`（全公司） | L3 机密 | 全部部门审批单 |
+| `ROLE_OPS_MANAGER` | `["public", "ops_dept"]` | L2 内部 | 运营部审批单 |
+| `ROLE_FINANCE` | `["public", "finance_dept", "ops_dept"]` | L3 机密 | 财务/运营审批单 |
+| `ROLE_RD` | `["public", "rd_dept"]` | L2 内部 | 无 |
+| `ROLE_STAFF` | `["public"]` | L1 公开 | 无 |
 
-- **框架**: Fastify (高性能 Node.js Web 框架)
-- **语言**: TypeScript
-- **包管理**: pnpm (Monorepo Workspace)
-- **数据库**: PostgreSQL (业务数据存储)
-- **向量检索**: pgvector (基于 PostgreSQL 的向量数据库扩展)
-- **ORM**: Prisma
-- **API 文档**: Swagger / OpenAPI
+## 3. 跨服务安全边界（Fail-Closed）
 
-### 前端 (Frontend)
-
-- **管理后台**:
-  - **框架**: Vue 3 + Vite
-  - **UI 库**: Naive UI
-  - **CSS 引擎**: UnoCSS
-- **嵌入式挂件**:
-  - **框架**: Vue 3 (Web Component / Shadow DOM)
-  - **构建**: Vite Library Mode
-- **多端应用**:
-  - **框架**: UniApp (Vue 3 / UTS)
-
-### AI & 数据 (AI & Data)
-
-- **Embedding 模型**: 本地运行 (Transformer.js) 或 外部 API
-- **LLM 适配器**: OpenAI 兼容接口 (支持 GPT-4, GLM-4, DeepSeek 等)
-- **RAG 流程**: 
-  1. 文本分块 (Splitter)
-  2. 向量化 (Embedding)
-  3. 混合检索 (Hybrid Search)
-  4. 上下文构建 (Context Construction)
-
-## 3. 模块划分及依赖关系 (Modules)
-
-本项目采用 Monorepo 结构，包含以下核心包：
-
-| 包名 (Package) | 路径 | 描述 | 依赖关系 |
-|---|---|---|---|
-| **@huida/core** | `packages/core` | 核心业务逻辑库 (Auth, RAG, Prisma, LLM) | 无 (底层库) |
-| **@huida/common** | `packages/common` | 通用工具库 (DTOs, Types, Utils) | 无 |
-| **@huida/backend-open** | `packages/backend-open` | HTTP API 服务端 | 依赖 `@huida/core`, `@huida/common` |
-| **@huida/admin-console** | `packages/admin-console` | 系统管理后台前端 | 依赖 `@huida/common` |
-| **@huida/frontend-widget** | `packages/frontend-widget` | 可嵌入式 AI 聊天组件 | 依赖 `@huida/common` |
-| **@huida/uniapp-plugin** | `packages/uniapp-plugin` | UniApp 移动端插件 | 依赖 `@huida/common` |
-| **@huida/docs** | `packages/docs` | 项目文档系统 (VitePress) | 独立 |
-
-## 4. 核心业务流程 (Core Flows)
-
-### 4.1 RAG 问答流程
-
-1. **用户输入**: 用户在 Widget/UniApp 中输入问题。
-2. **鉴权**: API 层验证 JWT Token。
-3. **向量化**: Core 层调用 `EmbeddingService` 将文本转换为向量。
-4. **检索**: 使用向量在 PostgreSQL (pgvector) 中检索最相关的 Top-K 文档片段。
-5. **构建 Prompt**: 将检索到的文档片段作为上下文 (Context)，结合用户问题构建 Prompt。
-6. **LLM 推理**: 发送 Prompt 给大模型 (通过 `LLMAdapter`)。
-7. **响应**: 将 LLM 生成的答案返回给前端。
-
-### 4.2 知识库管理流程
-
-1. **上传**: 管理员在后台上传文件 (PDF/Markdown/Text)。
-2. **解析**: 后端解析文件内容 (`ParserService`)。
-3. **切片**: 将文本按语义或长度切分为片段 (`SplitterService`)。
-4. **入库**: 计算片段向量并存入数据库 (`PgVectorService`)。
+- Java → Python / MCP 内部调用统一携带 `X-Internal-Token` 恒定时间比对签名与 `X-Request-ID`；
+- 生产环境开启 `INTERNAL_API_TOKEN` 后，Python `/api/v1/agent/stream` 与 `/internal/v1/agent/resume` 拒绝未验签直连（401）；
+- Agent 会话线程在 Java 网关强制冠以 `u:{username}:` 命名空间，Python 端二次校验 `user_id` 归属防会话劫持。

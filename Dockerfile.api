@@ -1,38 +1,60 @@
-# 后端 FastAPI RAG 引擎生产镜像（无 GPU 依赖，纯 CPU 轻量部署）
+# ============================================================
+# Huida（慧答）v2 Python 纯 AI 引擎多阶段非 root 生产镜像
+# 同时支持 FastAPI AI 服务（:8000）与独立 FastMCP 业务桥接服务（:8020）
+# ============================================================
 ARG PYTHON_IMAGE=docker.1ms.run/library/python:3.12-slim
-FROM ${PYTHON_IMAGE}
+
+FROM ${PYTHON_IMAGE} AS builder
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    UV_SYSTEM_PYTHON=1 \
     UV_LINK_MODE=copy \
+    UV_COMPILE_BYTECODE=1 \
     UV_DEFAULT_INDEX=https://pypi.tuna.tsinghua.edu.cn/simple \
     PIP_INDEX_URL=https://pypi.tuna.tsinghua.edu.cn/simple
 
 WORKDIR /app
 
-# 切换阿里云 Debian 源加速，安装 libpq5 / curl 与 uv
+RUN pip install --no-cache-dir uv
+
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --no-install-project
+
+COPY src ./src
+COPY eval ./eval
+COPY mcp_server ./mcp_server
+RUN uv sync --frozen --no-dev
+
+
+FROM ${PYTHON_IMAGE} AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PATH="/app/.venv/bin:$PATH"
+
+WORKDIR /app
+
 RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources 2>/dev/null || true \
     && apt-get update && apt-get install -y --no-install-recommends \
         libpq5 \
         curl \
     && rm -rf /var/lib/apt/lists/* \
-    && pip install --no-cache-dir uv
+    && groupadd --system --gid 10001 huida \
+    && useradd --system --uid 10001 --gid huida --home-dir /app --shell /usr/sbin/nologin huida
 
-# 先拷贝依赖清单利用层缓存
-COPY pyproject.toml uv.lock ./
-RUN uv sync --frozen --no-dev --no-install-project
+COPY --from=builder --chown=huida:huida /app/.venv /app/.venv
+COPY --from=builder --chown=huida:huida /app/src /app/src
+COPY --from=builder --chown=huida:huida /app/eval /app/eval
+COPY --from=builder --chown=huida:huida /app/mcp_server /app/mcp_server
 
-# 拷贝源码与评测脚本
-COPY src ./src
-COPY eval ./eval
-RUN uv sync --frozen --no-dev
+RUN mkdir -p /app/data/uploads /app/data/cache /app/eval/results \
+    && chown -R huida:huida /app/data /app/eval/results
 
-RUN mkdir -p /app/data/uploads /app/data/cache /app/eval/results
+USER huida
 
 EXPOSE 8000
 
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
     CMD curl -fsS http://127.0.0.1:8000/api/v1/health || exit 1
 
-CMD ["uv", "run", "--no-sync", "uvicorn", "huida.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
+CMD ["uvicorn", "huida.api.main:app", "--host", "0.0.0.0", "--port", "8000"]
