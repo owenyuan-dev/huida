@@ -83,9 +83,8 @@ public class GatewayProperties {
                 .baseUrl(this.ragEngineBaseUrl)
                 .clientConnector(new ReactorClientHttpConnector(httpClient))
                 .exchangeStrategies(strategies);
-        if (this.adminApiKey != null && !this.adminApiKey.isBlank()) {
-            builder.defaultHeader("X-Admin-Key", this.adminApiKey);
-        }
+        // 安全红线：绝不在全局 WebClient 默认附带 X-Admin-Key，避免普通员工代理请求发生静默提权；
+        // 仅附带内部服务签名令牌 X-Internal-Token，管理员头由经 isAdmin() 校验的专用端点按需附加。
         if (this.internalApiToken != null && !this.internalApiToken.isBlank()) {
             builder.defaultHeader("X-Internal-Token", this.internalApiToken);
         }

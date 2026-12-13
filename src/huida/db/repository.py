@@ -525,9 +525,13 @@ class DatabaseRepository:
         kb_ids: list[int] | None,
         top_k: int = 20,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> list[CandidateChunk]:
-        """稠密向量检索（pgvector HNSW 余弦相似度 + 知识库与文档密级前置硬过滤）。"""
+        """稠密向量检索（pgvector HNSW 余弦相似度 + 知识库/部门/文档密级三重前置硬过滤）。"""
         if kb_ids is not None and len(kb_ids) == 0:
+            return []
+        enforce_depts = allowed_departments is not None and "*" not in allowed_departments
+        if enforce_depts and not allowed_departments:
             return []
         filter_clause = "WHERE c.embedding IS NOT NULL"
         params: dict[str, Any] = {
@@ -540,6 +544,11 @@ class DatabaseRepository:
         if max_security_level is not None:
             filter_clause += " AND d.security_level <= %(max_security_level)s"
             params["max_security_level"] = int(max_security_level)
+        kb_join = ""
+        if enforce_depts:
+            kb_join = "JOIN knowledge_bases kb ON kb.id = c.kb_id"
+            filter_clause += " AND kb.department_code = ANY(%(allowed_departments)s)"
+            params["allowed_departments"] = list(allowed_departments or [])
 
         sql = f"""
         SELECT
@@ -551,6 +560,7 @@ class DatabaseRepository:
         FROM child_chunks c
         JOIN parent_chunks p ON p.id = c.parent_id
         JOIN documents d ON d.id = c.doc_id
+        {kb_join}
         {filter_clause}
         ORDER BY c.embedding <=> %(query_vec)s::vector ASC
         LIMIT %(top_k)s
@@ -584,9 +594,12 @@ class DatabaseRepository:
         kb_ids: list[int] | None,
         top_k: int = 20,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> list[CandidateChunk]:
         """中文 BM25 稀疏检索：优先走 ParadeDB pg_search，失败则无缝回退 Python jieba + rank-bm25。"""
         if kb_ids is not None and len(kb_ids) == 0:
+            return []
+        if allowed_departments is not None and "*" not in allowed_departments and not allowed_departments:
             return []
         if self.bm25_backend in {"paradedb_modern", "paradedb_legacy"}:
             try:
@@ -595,6 +608,7 @@ class DatabaseRepository:
                     kb_ids=kb_ids,
                     top_k=top_k,
                     max_security_level=max_security_level,
+                    allowed_departments=allowed_departments,
                 )
             except Exception as exc:
                 logger.warning("ParadeDB BM25 query failed (%s); falling back to python_jieba.", exc)
@@ -603,6 +617,7 @@ class DatabaseRepository:
             kb_ids=kb_ids,
             top_k=top_k,
             max_security_level=max_security_level,
+            allowed_departments=allowed_departments,
         )
 
     def _search_bm25_paradedb(
@@ -611,11 +626,13 @@ class DatabaseRepository:
         kb_ids: list[int] | None,
         top_k: int,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> list[CandidateChunk]:
         cleaned = query.strip()
         if not cleaned:
             return []
 
+        enforce_depts = allowed_departments is not None and "*" not in allowed_departments
         params: list[Any] = [cleaned]
         extra_clauses: list[str] = []
         if kb_ids is not None:
@@ -624,6 +641,11 @@ class DatabaseRepository:
         if max_security_level is not None:
             extra_clauses.append("AND d.security_level <= %s")
             params.append(int(max_security_level))
+        kb_join = ""
+        if enforce_depts:
+            kb_join = "JOIN knowledge_bases kb ON kb.id = c.kb_id"
+            extra_clauses.append("AND kb.department_code = ANY(%s)")
+            params.append(list(allowed_departments or []))
         params.append(top_k)
 
         # ParadeDB @@@ 操作符配合 paradedb.score(c.id)
@@ -637,6 +659,7 @@ class DatabaseRepository:
         FROM child_chunks c
         JOIN parent_chunks p ON p.id = c.parent_id
         JOIN documents d ON d.id = c.doc_id
+        {kb_join}
         WHERE c.search_text @@@ %s
           {" ".join(extra_clauses)}
         ORDER BY bm25_score DESC
@@ -673,8 +696,14 @@ class DatabaseRepository:
         self,
         kb_ids: list[int] | None,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> tuple[list[dict[str, Any]], BM25Okapi] | None:
-        cache_key = self._kb_ids_cache_key(kb_ids, max_security_level=max_security_level) or "__all__"
+        enforce_depts = allowed_departments is not None and "*" not in allowed_departments
+        dept_suffix = f":dept={','.join(sorted(set(allowed_departments or [])))}" if enforce_depts else ""
+        base_key = self._kb_ids_cache_key(kb_ids, max_security_level=max_security_level)
+        if base_key is None:
+            return None
+        cache_key = f"{base_key}{dept_suffix}"
         with self._bm25_lock:
             cached = self._bm25_cache.get(cache_key)
             if cached is not None:
@@ -688,6 +717,11 @@ class DatabaseRepository:
         if max_security_level is not None:
             conditions.append("d.security_level <= %s")
             params.append(int(max_security_level))
+        kb_join = ""
+        if enforce_depts:
+            kb_join = "JOIN knowledge_bases kb ON kb.id = c.kb_id"
+            conditions.append("kb.department_code = ANY(%s)")
+            params.append(list(allowed_departments or []))
         where_clause = f"WHERE {' AND '.join(conditions)}" if conditions else ""
 
         sql = f"""
@@ -697,6 +731,7 @@ class DatabaseRepository:
             c.content, c.contextual_prefix, c.search_text
         FROM child_chunks c
         JOIN documents d ON d.id = c.doc_id
+        {kb_join}
         {where_clause}
         """
         with self.pool.connection() as conn:
@@ -722,13 +757,18 @@ class DatabaseRepository:
         kb_ids: list[int] | None,
         top_k: int,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> list[CandidateChunk]:
         """应用层兜底中文 BM25（带内存分词索引缓存 + 按需懒加载父块正文）。"""
         query_tokens = [t.strip() for t in jieba.cut_for_search(query) if t.strip()]
         if not query_tokens:
             return []
 
-        built = self._get_or_build_python_bm25(kb_ids, max_security_level=max_security_level)
+        built = self._get_or_build_python_bm25(
+            kb_ids,
+            max_security_level=max_security_level,
+            allowed_departments=allowed_departments,
+        )
         if built is None:
             return []
         rows, bm25 = built

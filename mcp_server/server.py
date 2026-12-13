@@ -1,83 +1,114 @@
-"""独立业务 MCP Server（Week 4 接入 LangGraph Multi-Agent）。
+"""独立业务 FastMCP Server（Phase 2：纯异步 httpx 桥接 Java 内部签名 API，零业务表直写）。
 
-运行方式：
-    uv run python mcp_server/server.py
+安全边界：
+- 部门权限（allowed_departments）与发起人（requester）仅由服务端可信调用上下文（ContextVar）提供，
+  禁止暴露为 LLM/外部调用方可自由伪造的 Tool 参数（彻底防御 Prompt Injection 提权）；
+- 仅在受控内网回环/服务间网络监听，向下游 Java /internal/v1/* 传递 X-Internal-Token。
 """
 
 from __future__ import annotations
 
 import os
+from contextvars import ContextVar
+from dataclasses import dataclass
 from typing import Any
 
-import psycopg
 from mcp.server.fastmcp import FastMCP
-from psycopg.rows import dict_row
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "postgresql://huida:huida_dev_only@127.0.0.1:5433/huida",
+from huida.agent.biz_client import JavaBizClient
+
+JAVA_BIZ_BASE_URL = os.getenv("JAVA_BIZ_BASE_URL", "http://127.0.0.1:8090")
+INTERNAL_API_TOKEN = os.getenv("INTERNAL_API_TOKEN", "")
+
+
+@dataclass(frozen=True)
+class McpCallerContext:
+    """经上游网关鉴权后注入的可信调用上下文（绝不由 LLM 参数直接传入）。"""
+
+    allowed_departments: tuple[str, ...] = ("public",)
+    requester: str = "agent"
+    request_id: str = ""
+    thread_id: str = ""
+
+
+_DEFAULT_CALLER_CTX = McpCallerContext()
+_caller_ctx_var: ContextVar[McpCallerContext | None] = ContextVar(
+    "huida_mcp_caller_ctx",
+    default=None,
 )
+_biz_client: JavaBizClient | None = None
 
 mcp = FastMCP("huida-biz-tools", host="127.0.0.1", port=int(os.getenv("MCP_PORT", "8020")))
 
 
-@mcp.tool()
-def get_order_detail(order_no: str, tenant_id: int) -> dict[str, Any]:
-    """按订单号与租户 ID 查询订单详情与关联商品信息（严格校验租户隔离）。"""
-    sql = """
-        SELECT o.order_no, o.customer_name, o.channel, o.quantity, o.total_amount, o.status,
-               o.created_at, p.sku_code, p.name AS product_name, p.requires_prescription
-        FROM orders o
-        JOIN products p ON p.id = o.product_id
-        WHERE o.order_no = %s AND o.tenant_id = %s
-    """
-    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
-        row = conn.execute(sql, (order_no.strip(), tenant_id)).fetchone()
-    if not row:
-        return {"found": False, "message": f"未在当前租户下找到订单 {order_no}"}
-    row["total_amount"] = float(row["total_amount"])
-    row["created_at"] = row["created_at"].isoformat()
-    return {"found": True, "order": row}
+def set_caller_context(ctx: McpCallerContext) -> Any:
+    return _caller_ctx_var.set(ctx)
+
+
+def reset_caller_context(token: Any) -> None:
+    _caller_ctx_var.reset(token)
+
+
+def get_caller_context() -> McpCallerContext:
+    return _caller_ctx_var.get() or _DEFAULT_CALLER_CTX
+
+
+def get_biz_client() -> JavaBizClient:
+    global _biz_client
+    if _biz_client is None:
+        _biz_client = JavaBizClient(
+            base_url=os.getenv("JAVA_BIZ_BASE_URL", JAVA_BIZ_BASE_URL),
+            internal_token=os.getenv("INTERNAL_API_TOKEN", INTERNAL_API_TOKEN),
+        )
+    return _biz_client
+
+
+def set_biz_client(client: JavaBizClient | None) -> None:
+    """允许单测注入 Mock JavaBizClient。"""
+    global _biz_client
+    _biz_client = client
 
 
 @mcp.tool()
-def check_inventory(keyword: str, tenant_id: int) -> list[dict[str, Any]]:
-    """按关键词查询当前租户商品/药品库存与处方药标识。"""
-    sql = """
-        SELECT sku_code, name, category, price, stock, requires_prescription
-        FROM products
-        WHERE tenant_id = %s AND (name ILIKE %s OR sku_code ILIKE %s OR category ILIKE %s)
-        ORDER BY stock ASC
-        LIMIT 20
-    """
-    pattern = f"%{keyword.strip()}%"
-    with psycopg.connect(DATABASE_URL, row_factory=dict_row) as conn:
-        rows = conn.execute(sql, (tenant_id, pattern, pattern, pattern)).fetchall()
-    for r in rows:
-        r["price"] = float(r["price"])
-    return rows
+async def get_order_detail(order_no: str) -> dict[str, Any]:
+    """按订单号查询当前员工有权访问部门的订单与关联商品详情。"""
+    ctx = get_caller_context()
+    return await get_biz_client().get_order_detail(
+        order_no=order_no,
+        allowed_departments=ctx.allowed_departments,
+        request_id=ctx.request_id,
+    )
 
 
 @mcp.tool()
-def create_refund_draft(order_no: str, tenant_id: int, reason: str) -> dict[str, Any]:
-    """生成退款草稿并判断是否触发高危人工审批（Human-in-the-loop）。
+async def check_inventory(keyword: str, limit: int = 20) -> dict[str, Any]:
+    """按关键词查询当前员工有权访问部门的商品/备件库存。"""
+    ctx = get_caller_context()
+    return await get_biz_client().check_inventory(
+        keyword=keyword,
+        allowed_departments=ctx.allowed_departments,
+        limit=limit,
+        request_id=ctx.request_id,
+    )
 
-    注意：此处不做直接扣款或写死状态，由 LangGraph 结合金额阈值触发 interrupt() 人工确认。
-    """
-    detail = get_order_detail(order_no=order_no, tenant_id=tenant_id)
-    if not detail.get("found"):
-        return {"ok": False, "error": detail["message"]}
-    order = detail["order"]
-    threshold = float(os.getenv("REFUND_HITL_THRESHOLD_YUAN", "200.0"))
-    amount = float(order["total_amount"])
-    return {
-        "ok": True,
-        "order_no": order_no,
-        "amount": amount,
-        "reason": reason,
-        "requires_human_approval": amount >= threshold,
-        "threshold": threshold,
-    }
+
+@mcp.tool()
+async def create_refund_draft(
+    order_no: str,
+    reason: str,
+    policy_citation: str = "",
+) -> dict[str, Any]:
+    """调用 Java 悲观锁退款接口发起退款草稿（小额直退；大额 >= 200 元落盘待审批单并返回 approvalId）。"""
+    ctx = get_caller_context()
+    return await get_biz_client().create_refund_draft(
+        order_no=order_no,
+        reason=reason,
+        allowed_departments=ctx.allowed_departments,
+        thread_id=ctx.thread_id,
+        policy_citation=policy_citation,
+        requester=ctx.requester,
+        request_id=ctx.request_id,
+    )
 
 
 if __name__ == "__main__":

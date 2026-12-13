@@ -7,10 +7,12 @@ import org.springframework.dao.CannotAcquireLockException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.bind.support.WebExchangeBindException;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -55,6 +57,13 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.CONFLICT.value(), "DATA_CONFLICT", "记录已存在或状态冲突，请刷新后重试", exchange);
     }
 
+    @ExceptionHandler(WebClientResponseException.class)
+    public ResponseEntity<Map<String, Object>> handleDownstream(WebClientResponseException ex, ServerWebExchange exchange) {
+        int code = ex.getStatusCode().value();
+        String message = code == 401 ? "下游内部鉴权失败" : "下游 AI 服务返回错误";
+        return build(code, "UPSTREAM_HTTP_" + code, message, exchange);
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> handleUnexpected(Exception ex, ServerWebExchange exchange) {
         String traceId = RequestTraceFilter.resolveRequestId(exchange);
@@ -68,6 +77,8 @@ public class GlobalExceptionHandler {
         body.put("message", message);
         body.put("data", null);
         body.put("traceId", RequestTraceFilter.resolveRequestId(exchange));
-        return ResponseEntity.status(status).body(body);
+        return ResponseEntity.status(status)
+                .contentType(MediaType.APPLICATION_JSON)
+                .body(body);
     }
 }

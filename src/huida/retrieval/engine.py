@@ -173,6 +173,7 @@ class RetrievalEngine:
         enable_query_rewrite: bool = False,
         precomputed_query_vec: list[float] | None = None,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> RetrievalDebugTrace:
         k = top_k or self.settings.retrieval_top_k
         n = top_n or self.settings.rerank_top_n
@@ -223,28 +224,22 @@ class RetrievalEngine:
 
         def _run_dense(qv: list[float]) -> tuple[int, list[CandidateChunk]]:
             t_d = time.perf_counter()
+            kwargs: dict[str, object] = {"kb_ids": kb_ids, "top_k": k}
             if max_security_level is not None:
-                res_d = self.repo.search_dense(
-                    qv,
-                    kb_ids=kb_ids,
-                    top_k=k,
-                    max_security_level=max_security_level,
-                )
-            else:
-                res_d = self.repo.search_dense(qv, kb_ids=kb_ids, top_k=k)
+                kwargs["max_security_level"] = max_security_level
+            if allowed_departments is not None:
+                kwargs["allowed_departments"] = allowed_departments
+            res_d = self.repo.search_dense(qv, **kwargs)  # type: ignore[arg-type]
             return int((time.perf_counter() - t_d) * 1000), res_d
 
         def _run_bm25(sq: str) -> tuple[int, list[CandidateChunk]]:
             t_b = time.perf_counter()
+            kwargs: dict[str, object] = {"kb_ids": kb_ids, "top_k": k}
             if max_security_level is not None:
-                res_b = self.repo.search_bm25(
-                    sq,
-                    kb_ids=kb_ids,
-                    top_k=k,
-                    max_security_level=max_security_level,
-                )
-            else:
-                res_b = self.repo.search_bm25(sq, kb_ids=kb_ids, top_k=k)
+                kwargs["max_security_level"] = max_security_level
+            if allowed_departments is not None:
+                kwargs["allowed_departments"] = allowed_departments
+            res_b = self.repo.search_bm25(sq, **kwargs)  # type: ignore[arg-type]
             return int((time.perf_counter() - t_b) * 1000), res_b
 
         total_tasks = (len(q_vecs) if need_dense else 0) + (len(sub_queries) if need_bm25 else 0)

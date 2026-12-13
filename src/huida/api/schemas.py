@@ -67,3 +67,20 @@ class LearnFaqRequest(BaseModel):
 
 class IgnoreGapRequest(BaseModel):
     log_ids: list[int] = Field(default_factory=list)
+
+
+class AgentStreamRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=2000)
+    thread_id: str = Field(default="", max_length=128)
+    kb_ids: list[int] | None = None
+    allowed_departments: list[str] | None = None
+    max_security_level: int | None = Field(default=None, ge=1, le=3)
+    user_id: str = Field(default="anonymous", max_length=64)
+
+
+class AgentResumeRequest(BaseModel):
+    thread_id: str = Field(..., min_length=1, max_length=128)
+    decision: Literal["approved", "rejected"]
+    reviewer: str = Field(..., min_length=1, max_length=64)
+    comment: str = Field(default="", max_length=500)
+    approval_id: str | None = Field(default=None, max_length=64)

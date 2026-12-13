@@ -12,10 +12,10 @@
 | :---: | :--- | :---: | :---: | :---: | :---: | :--- |
 | **P0** | 全仓去 `kb_qa`/`AskNest`，统一 `huida` 命名空间 | High | 5 | 5 | 100% | `git grep` 0 残留；Python 34 单测 + Ruff + Web 构建 + Java 单测（JDK 17）全绿 |
 | **P1** | 单企业权限模型 + Java 治理与退款悲观锁 + Python Safe Text2SQL & 私有化模型 | High | 8 | 8 | 100% | 去 `tenants` 改 `departments` + 密级 ACL；Java Lua 限流 & `FOR UPDATE` 防重退通过；Python SQL 守卫 ≥15 单测 & 私有化 Provider 路由通过 |
-| **P2** | MCP 桥接 Java + Python LangGraph HITL + Java 审批与 SSE 止损 | High | 6 | 0 | 0% | 跨服务查单/查制度(带密级过滤)/大额审批全闭环；Java 短事务先落定再恢复 LangGraph；SSE 断连止损通过 |
+| **P2** | MCP 桥接 Java + Python LangGraph HITL + Java 审批与 SSE 止损 | High | 6 | 6 | 100% | 跨服务查单/查制度(带密级过滤)/大额审批全闭环；Java 短事务先落定再恢复 LangGraph；SSE 断连止损通过 |
 | **P3** | 离线可观测 + 30 题内网评测 + 前端审批台 + Widget/CLI 融合 | Medium | 6 | 0 | 0% | 30 题内网权限/安全评测报告产出；`web/` 构建通过；`packages/widget/` & `packages/cli/` 去旧依赖并构建通过 |
 | **P4** | 私有化双后端容器化 + GitHub Actions CI + VitePress 文档站 | Medium | 4 | 0 | 0% | 多阶段镜像 & Compose 默认双后端拓扑就绪；CI（Java+Py+Web+Docs）落地；`docs-site/` 构建零报错 |
-| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **13** | **45%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
+| **合计** | **Huida v2 单企业私有化全链路** | — | **29** | **19** | **66%** | **内网安全闭环 + Java 业务强一致 + Python 纯 AI 引擎 + 多端嵌入** |
 
 ---
 
@@ -86,30 +86,30 @@
 
 ## 4. Phase 2：MCP 桥接 Java + Python LangGraph HITL + Java 审批与 SSE 止损（High Risk）
 
-- [ ] **T2.1** MCP Server 改造为异步 `httpx` 桥接 Java 内部业务 API（前置：`T1.4`, `T1.6`）
-  - **改动范围**：`mcp_server/server.py`、`[新增] tests/test_mcp_server.py`
-  - **内容**：移除 MCP 直连 PostgreSQL 与 `tenant_id`；改用共享 `httpx.AsyncClient`（显式连接/读超时 + 透传 `X-Request-ID`、`X-Internal-Token`、`X-Allowed-Departments`）调用 Java `/internal/v1/orders/{orderNo}`、`/internal/v1/products/inventory`、`/internal/v1/refunds/draft`
-  - **验收标准**：`uv run pytest tests/test_mcp_server.py -v` 全绿，源码零同步阻塞 IO 与零业务表直写。
-- [ ] **T2.2** Python LangGraph 多智能体节点实现（Router / RAG / Text2SQL / MCP / Synthesize）（前置：`T1.8`, `T2.1`）
-  - **改动范围**：`[迁移] src/huida/agent/state.py`、`[新增] src/huida/agent/router.py`、`[新增] src/huida/agent/nodes.py`、`[新增] tests/test_agent_nodes.py`
-  - **内容**：`AgentState` 改用 `allowed_departments` + `max_security_level`；意图路由、`rag_node`（带密级/部门硬过滤）、`sql_node`（带部门权限注入 + `chart_spec`）、`mcp_node` 对接 FastMCP、`synthesize_node` 汇总引用与数据，加 `step_count <= 8` 护栏
-  - **验收标准**：`uv run pytest tests/test_agent_nodes.py -v` 覆盖 4 类意图、权限透传与步数护栏。
-- [ ] **T2.3** Python `AsyncPostgresSaver` 与 `interrupt()` / `Command(resume=...)` HITL 编排（High Risk｜前置：`T2.2`）
-  - **改动范围**：`[新增] src/huida/agent/graph.py`、`[新增] src/huida/agent/service.py`、`[新增] tests/test_agent_hitl.py`
-  - **内容**：当 Java 退款草稿返回 `requires_human_approval=True`（金额 ≥ 200）时，`approval_node` 携带 `approval_id` 与 RAG `policy_citation` 调用 `interrupt()` 挂起；收到 Java 回调的 `resume(thread_id, decision, reviewer)` 后以 `Command(resume=...)` 恢复并生成终态回复
-  - **验收标准**：`uv run pytest tests/test_agent_hitl.py -v` 验证小额直退、大额挂起、批准恢复、驳回恢复与重复恢复幂等。
-- [ ] **T2.4** Python Agent SSE & 内部 Resume 接口 + `request.is_disconnected()` 断连止损（High Risk｜前置：`T2.3`）
-  - **改动范围**：`[迁移] src/huida/api/schemas.py`、`[新增] src/huida/api/agent_router.py`、`[迁移] src/huida/api/main.py`、`[新增] tests/test_agent_api.py`、`[新增] tests/test_sse_disconnect.py`
-  - **内容**：暴露 `POST /api/v1/agent/stream`（SSE）与内部接口 `POST /internal/v1/agent/resume`（验 `X-Internal-Token`）；在 `agent/stream` 与 `chat/stream` 每次产出前检查 `await request.is_disconnected()` 立即终止下游生成
-  - **验收标准**：`uv run pytest tests/test_agent_api.py tests/test_sse_disconnect.py -v` 全绿。
-- [ ] **T2.5** Java 网关补齐 v2 Agent SSE 透传与人工审批工作台 API（High Risk｜前置：`T1.3`, `T1.4`, `T2.4`）
-  - **改动范围**：`[新增] gateway-java/src/main/java/com/huida/gateway/controller/AgentProxyController.java`、`[新增] gateway-java/src/main/java/com/huida/gateway/controller/ApprovalController.java`、`[新增] gateway-java/src/main/java/com/huida/gateway/integration/PythonAiClient.java`、`[新增] gateway-java/src/test/java/com/huida/gateway/ApprovalWorkflowTests.java`
+- [x] **T2.1** MCP Server 改造为异步 `httpx` 桥接 Java 内部业务 API（前置：`T1.4`, `T1.6`）
+  - **改动范围**：`mcp_server/server.py`、`src/huida/agent/biz_client.py`、`tests/test_mcp_server.py`
+  - **内容**：移除 MCP 直连 PostgreSQL 与 `tenant_id`；改用共享 `httpx.AsyncClient`（显式连接/读超时 + 透传 `X-Request-ID`、`X-Internal-Token`、`X-Allowed-Departments`）调用 Java `/internal/v1/orders/{orderNo}`、`/internal/v1/products/inventory`、`/internal/v1/refunds/draft`；权限与发起人收口到 `ContextVar`（防 LLM 伪造提权）
+  - **验收标准**：`uv run pytest tests/test_mcp_server.py -v` 全绿（4 passed），源码零同步阻塞 IO 与零业务表直写。
+- [x] **T2.2** Python LangGraph 多智能体节点实现（Router / RAG / Text2SQL / MCP / Synthesize）（前置：`T1.8`, `T2.1`）
+  - **改动范围**：`src/huida/agent/state.py`、`src/huida/agent/router.py`、`src/huida/agent/nodes.py`、`tests/test_agent_nodes.py`
+  - **内容**：`AgentState` 改用 `allowed_departments` + `max_security_level`；意图路由（防只读退款咨询误触写操作）、`rag_node`（带密级与部门硬过滤）、`sql_node`（带部门权限注入 + `chart_spec`）、`mcp_node` 对接业务客户端、`synthesize_node` 汇总引用与数据，加 `step_count <= 8` 护栏
+  - **验收标准**：`uv run pytest tests/test_agent_nodes.py -v` 覆盖 4 类意图、权限透传与步数护栏（4 passed）。
+- [x] **T2.3** Python `AsyncPostgresSaver` 与 `interrupt()` / `Command(resume=...)` HITL 编排（High Risk｜前置：`T2.2`）
+  - **改动范围**：`src/huida/agent/graph.py`、`src/huida/agent/service.py`、`tests/test_agent_hitl.py`
+  - **内容**：当 Java 退款草稿返回 `requires_human_approval=True`（金额 ≥ 200 且非幂等重复命中）时，`approval_node` 携带 `approval_id` 与 RAG `policy_citation` 调用 `interrupt()` 挂起；收到 Java 回调的 `resume(thread_id, decision, reviewer, approval_id)` 后以线程级并发锁 + `Command(resume=...)` 恢复并生成终态回复；同 thread 多轮重置瞬态状态并校验 `user_id` 归属
+  - **验收标准**：`uv run pytest tests/test_agent_hitl.py -v` 验证小额直退、大额挂起、批准恢复、驳回恢复、多轮隔离、跨用户拦截与重复恢复幂等（5 passed）。
+- [x] **T2.4** Python Agent SSE & 内部 Resume 接口 + `request.is_disconnected()` 断连止损（High Risk｜前置：`T2.3`）
+  - **改动范围**：`src/huida/api/schemas.py`、`src/huida/api/agent_router.py`、`src/huida/api/main.py`、`tests/test_agent_api.py`、`tests/test_sse_disconnect.py`
+  - **内容**：暴露 `POST /api/v1/agent/stream`（Fail-Closed 鉴权 + SSE）与内部接口 `POST /internal/v1/agent/resume`（验 `X-Internal-Token` + `approval_id`）；在 `agent/stream` 与 `chat/stream` 每次产出前检查 `await request.is_disconnected()` 立即终止下游生成（含 90s 总耗时预算与 `pending_approval_in_flight` 保护）
+  - **验收标准**：`uv run pytest tests/test_agent_api.py tests/test_sse_disconnect.py -v` 全绿（4 passed）。
+- [x] **T2.5** Java 网关补齐 v2 Agent SSE 透传与人工审批工作台 API（High Risk｜前置：`T1.3`, `T1.4`, `T2.4`）
+  - **改动范围**：`gateway-java/src/main/java/com/huida/gateway/controller/AgentProxyController.java`、`gateway-java/src/main/java/com/huida/gateway/controller/ApprovalController.java`、`gateway-java/src/main/java/com/huida/gateway/integration/PythonAiClient.java`、`gateway-java/src/test/java/com/huida/gateway/ApprovalWorkflowTests.java`
   - **内容**：
-    - `POST /api/gateway/agent/stream`：JWT/RBAC + 限流 + 派生 `allowed_departments`/`max_security_level`/`kb_ids` + `X-Internal-Token` + WebClient `Flux<DataBuffer>` 零缓冲 SSE 透传；
-    - `GET /api/gateway/approvals`（`pageSize <= 100`）与 `POST /api/gateway/approvals/{id}/resolve`（校验管理员/部门主管角色与部门归属 → **先在 `boundedElastic` 短事务内 `FOR UPDATE` 落定订单与审批单** → 事务提交后再由 `PythonAiClient` 非阻塞调用 Python `/internal/v1/agent/resume`）
-  - **验收标准**：`mvn -f gateway-java/pom.xml test` 验证 SSE 透传、跨部门越权审批拒绝、先事务落定再调 Python 的调用顺序、Python 超时时订单状态仍一致落库。
-- [ ] **T2.6** 双后端跨服务契约联调测试（前置：`T2.5`）
-  - **改动范围**：`[新增] tests/test_cross_service_contract.py`
+    - `POST /api/gateway/agent/stream`：JWT/RBAC + 限流 + `kb_ids` 部门交集裁剪 + `u:{username}:` 线程隔离 + 派生 `allowed_departments`/`max_security_level` + `X-Internal-Token` + WebClient `Flux<DataBuffer>` 零缓冲 SSE 透传；
+    - `GET /api/gateway/approvals`（`pageSize <= 100`）、`POST /api/gateway/approvals/{id}/resolve`（先在 `boundedElastic` 短事务内 `FOR UPDATE` 落定订单与审批单 → 事务提交后再非阻塞调用 Python `/internal/v1/agent/resume`）及 `POST /api/gateway/approvals/{id}/retry-resume` 幂等补偿接口
+  - **验收标准**：`mvn -f gateway-java/pom.xml test` 验证 SSE 透传、跨部门 KB 裁剪、越权审批拒绝、先事务落定再调 Python 与补偿重放（15 passed）。
+- [x] **T2.6** 双后端跨服务契约联调测试（前置：`T2.5`）
+  - **改动范围**：`tests/test_cross_service_contract.py`
   - **内容**：校验 Java ↔ Python ↔ MCP 三端 Header/Schema 契约一致性（`X-Request-ID`、`X-Internal-Token`、`X-Allowed-Departments`、`X-Max-Security-Level`、`approval_required` SSE payload、`resume` body）
   - **验收标准**：`uv run pytest tests/test_cross_service_contract.py -v` 通过。
 

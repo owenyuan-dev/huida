@@ -1,5 +1,6 @@
 package com.huida.gateway.controller;
 
+import com.huida.gateway.config.GatewayProperties;
 import com.huida.gateway.filter.RequestTraceFilter;
 import com.huida.gateway.security.JwtService;
 import com.huida.gateway.security.RateLimiterService;
@@ -37,13 +38,20 @@ public class RagProxyController {
     private final WebClient ragWebClient;
     private final JwtService jwtService;
     private final RateLimiterService rateLimiter;
+    private final GatewayProperties properties;
     private volatile List<Map<String, Object>> cachedKbs = List.of();
     private volatile long cachedKbsExpiresAtMs = 0L;
 
-    public RagProxyController(WebClient ragWebClient, JwtService jwtService, RateLimiterService rateLimiter) {
+    public RagProxyController(
+            WebClient ragWebClient,
+            JwtService jwtService,
+            RateLimiterService rateLimiter,
+            GatewayProperties properties
+    ) {
         this.ragWebClient = ragWebClient;
         this.jwtService = jwtService;
         this.rateLimiter = rateLimiter;
+        this.properties = properties;
     }
 
     @GetMapping("/health")
@@ -149,7 +157,12 @@ public class RagProxyController {
                 .flatMap(authorizedPayload ->
                         ragWebClient.post()
                                 .uri("/api/v1/debug/retrieve")
-                                .headers(h -> applyIdentityHeaders(h, user, requestId))
+                                .headers(h -> {
+                                    applyIdentityHeaders(h, user, requestId);
+                                    if (properties.getAdminApiKey() != null && !properties.getAdminApiKey().isBlank()) {
+                                        h.set("X-Admin-Key", properties.getAdminApiKey());
+                                    }
+                                })
                                 .contentType(MediaType.APPLICATION_JSON)
                                 .bodyValue(authorizedPayload)
                                 .retrieve()

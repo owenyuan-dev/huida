@@ -17,7 +17,11 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import StreamingResponse
 
+from huida.agent.biz_client import JavaBizClient
+from huida.agent.nodes import AgentDependencies
+from huida.agent.service import AgentService
 from huida.analytics.optimizer import KnowledgeOptimizer
+from huida.api.agent_router import build_agent_router
 from huida.api.channels_router import build_channels_router
 from huida.api.middleware import (
     RequestContextMiddleware,
@@ -40,6 +44,17 @@ from huida.db.repository import DatabaseRepository
 from huida.generation.chat import ChatService
 from huida.ingestion.pipeline import IngestionPipeline
 from huida.retrieval.engine import RetrievalEngine
+from huida.text2sql.executor import ReadonlyPostgresRunner, Text2SQLExecutor
+
+
+class _LlmSqlGeneratorAdapter:
+    """将同步 LLMProvider 包装为异步 SqlGeneratorProtocol（经线程池调用，零阻塞事件循环）。"""
+
+    def __init__(self, llm_provider: Any) -> None:
+        self._llm = llm_provider
+
+    async def generate_sql(self, messages: list[dict[str, str]]) -> str:
+        return await run_in_threadpool(self._llm.chat, messages=messages)
 
 
 class AppState:
@@ -49,6 +64,10 @@ class AppState:
     chat: ChatService
     cs_orchestrator: CustomerServiceOrchestrator
     optimizer: KnowledgeOptimizer
+    biz_client: JavaBizClient
+    readonly_runner: ReadonlyPostgresRunner
+    text2sql: Text2SQLExecutor
+    agent: AgentService
 
 
 state = AppState()
@@ -75,10 +94,42 @@ async def lifespan(_app: FastAPI):
         embedding_provider=state.retrieval.embedding_provider,
         llm_provider=state.chat.llm_provider,
     )
+    state.biz_client = JavaBizClient(
+        base_url=settings.java_biz_base_url,
+        internal_token=settings.internal_api_token,
+    )
+    state.readonly_runner = ReadonlyPostgresRunner(settings.readonly_database_url)
+    state.text2sql = Text2SQLExecutor(
+        settings=settings,
+        generator=_LlmSqlGeneratorAdapter(state.chat.llm_provider),
+        runner=state.readonly_runner,
+    )
+    state.agent = AgentService(
+        deps=AgentDependencies(
+            retrieval_engine=state.retrieval,
+            text2sql_executor=state.text2sql,
+            biz_client=state.biz_client,
+            max_context_chars=settings.max_context_chars,
+        ),
+        database_url=settings.database_url,
+    )
+    await state.agent.open()
     try:
         yield
     finally:
-        repo.close()
+        for close_coro in (
+            state.agent.close(),
+            state.readonly_runner.close(),
+            state.biz_client.aclose(),
+        ):
+            try:
+                await close_coro
+            except Exception:
+                pass
+        try:
+            repo.close()
+        except Exception:
+            pass
 
 
 def create_app() -> FastAPI:
@@ -178,6 +229,7 @@ def create_app() -> FastAPI:
         return {
             "status": "ok",
             "bm25_backend": state.repo.bm25_backend,
+            "agent_checkpointer": getattr(getattr(state, "agent", None), "checkpointer_backend", "uninitialized"),
             "providers": {
                 "llm": {"resolved": s.resolve_provider(s.llm_provider, "llm"), "model": llm_model},
                 "embedding": {
@@ -411,7 +463,8 @@ def create_app() -> FastAPI:
         )
 
     @app.post("/api/v1/chat/stream")
-    def chat_stream(
+    async def chat_stream(
+        request: Request,
         body: ChatRequest,
         x_widget_key: Annotated[str | None, Header()] = None,
         x_admin_key: Annotated[str | None, Header()] = None,
@@ -426,7 +479,7 @@ def create_app() -> FastAPI:
             settings=get_settings(),
             x_admin_key=x_admin_key,
         )
-        generator = state.chat.stream_answer(
+        sync_gen = state.chat.stream_answer(
             question=body.question,
             kb_ids=body.kb_ids,
             retrieval_mode=body.retrieval_mode,
@@ -441,9 +494,34 @@ def create_app() -> FastAPI:
             user_id=body.user_id,
             max_security_level=max_sec,
         )
+        sentinel = object()
+
+        def _safe_close_sync_gen() -> None:
+            close_fn = getattr(sync_gen, "close", None)
+            if callable(close_fn):
+                try:
+                    close_fn()
+                except ValueError:
+                    # 生成器正在工作线程收尾中，允许其自然退出
+                    pass
+
+        async def _disconnect_aware_stream():
+            try:
+                while True:
+                    if await request.is_disconnected():
+                        break
+                    chunk = await run_in_threadpool(next, sync_gen, sentinel)
+                    if chunk is sentinel:
+                        break
+                    if await request.is_disconnected():
+                        break
+                    yield chunk
+            finally:
+                await run_in_threadpool(_safe_close_sync_gen)
+
         return StreamingResponse(
-            generator,
-            media_type="text/event-stream",
+            _disconnect_aware_stream(),
+            media_type="text/event-stream; charset=utf-8",
             headers={
                 "Cache-Control": "no-cache",
                 "Connection": "keep-alive",
@@ -605,8 +683,9 @@ def create_app() -> FastAPI:
             return {"available": False, "summary": None}
         return {"available": True, "summary": json.loads(summary_path.read_text(encoding="utf-8"))}
 
-    # 挂载全渠道外部客服对接路由（企业微信 / 抖音 / 电商客服 Webhook 与坐席 Copilot）
+    # 挂载全渠道外部客服对接路由与 v2 LangGraph Agent 路由
     app.include_router(build_channels_router(lambda: state.cs_orchestrator))
+    app.include_router(build_agent_router(lambda: state.agent))
 
     return app
 
