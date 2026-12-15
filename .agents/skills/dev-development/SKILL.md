@@ -16,6 +16,13 @@ metadata:
 - 技术栈规范：按 `AGENTS.md` 动态栈区与 `.agents/stack-profile.json` 按需读取已装 Flavor Skill（**不要加载未安装的栈文档**）
 - 命中高风险链路（认证/权限/支付/配额/多租户/迁移/全局配置）必读：`.agents/skills/stability-security/SKILL.md`
 
+## 编排边界（何时交给 dev-orchestrate）
+
+- 本 Skill 负责**单个切片内部**怎么做完；跨会话拆分、并行派发与主控验收归 `.agents/skills/dev-orchestrate/SKILL.md`。
+- 命中任一条即转编排：需求可拆 3 个以上独立切片、跨 2 个以上模块且可并行、需要独立 worktree 隔离、需要换会话或换厂商交叉评审。
+- 转编排时本 Skill 作为每个 worker 的执行规范被引用，汇报模板与 DoR/DoD 门禁不在此重复定义。
+- 单文件修复、强串行依赖、边界无法用一份 spec 说清的任务，留在本 Skill 内完成。
+
 ## 五阶段执行流
 
 1. **Research（理解与探查）**

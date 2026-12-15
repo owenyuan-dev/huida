@@ -15,6 +15,7 @@
 | **研发四阶段门禁** | `.agents/skills/dev-gate/SKILL.md` | `dor` / `dod` / `release` / `retro` |
 | **发版与上线检查** | `.agents/skills/dev-release/SKILL.md` | 门禁 → 构建冒烟 → 合并打标 → 回滚预案 |
 | **任务系统操作** | `.agents/skills/dev-task/SKILL.md` | Provider 契约入口（默认人工清单，插件可扩展） |
+| **多 Agent 编排 / 并行派发** | `.agents/skills/dev-orchestrate/SKILL.md` | 主控 + Worker 角色分工、任务 DAG、交叉评审与证据验收 |
 
 ## 2. 通用领域能力 Skills（按任务按需读取）
 
