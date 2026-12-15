@@ -9,13 +9,14 @@
  *   4. 四阶段确定性 Hooks 接线（.claude/settings.json / .codex/hooks.json）
  *   5. Adapter 一致性（sync-adapters.mjs）
  *   6. 规则防漂移巡检（check-ai-rules.mjs）与 .agents/.scaffold 状态
- *   7. 契约同步门禁（contract-sync.mjs --check，未启用则跳过）
+ *   7. Skill 软链有效性（.agents/skills、.claude/skills 的悬空链接）
+ *   8. 契约同步门禁（contract-sync.mjs --check，未启用则跳过）
  *
  * 用法：
  *   node scripts/ai-hooks/doctor.mjs [--cwd=<dir>] [--json]
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
@@ -84,9 +85,14 @@ function checkSkillsLayout() {
   if (!existsSync(skillsDir)) {
     return { id: 'skills', status: 'fail', detail: '缺少 .agents/skills/ 目录' };
   }
-  const entries = readdirSync(skillsDir, { withFileTypes: true });
-  const aaifSkills = entries.filter(e => e.isDirectory() && existsSync(join(skillsDir, e.name, 'SKILL.md')));
-  const legacyFlat = entries.filter(e => e.isFile() && e.name.endsWith('.md') && e.name !== 'README.md');
+  const entries = readdirSync(skillsDir, { withFileTypes: true }).map(e => {
+    const full = join(skillsDir, e.name);
+    let stat = null;
+    try { stat = statSync(full); } catch { stat = null; }
+    return { name: e.name, isDir: Boolean(stat?.isDirectory()), isFile: Boolean(stat?.isFile()) };
+  });
+  const aaifSkills = entries.filter(e => e.isDir && existsSync(join(skillsDir, e.name, 'SKILL.md')));
+  const legacyFlat = entries.filter(e => e.isFile && e.name.endsWith('.md') && e.name !== 'README.md');
   const hasCore = existsSync(join(skillsDir, 'core'));
 
   if (aaifSkills.length === 0) {
@@ -100,6 +106,41 @@ function checkSkillsLayout() {
     };
   }
   return { id: 'skills', status: 'pass', detail: `${aaifSkills.length} 个一级 AAIF Skill，结构整洁` };
+}
+
+function checkSkillLinks() {
+  const skillDirs = [
+    { label: '.agents/skills', dir: join(ROOT, '.agents', 'skills') },
+    { label: '.claude/skills', dir: join(ROOT, '.claude', 'skills') },
+  ];
+  const broken = [];
+  let links = 0;
+  for (const { label, dir } of skillDirs) {
+    if (!existsSync(dir)) continue;
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isSymbolicLink()) continue;
+      links++;
+      const full = join(dir, entry.name);
+      let valid = false;
+      try {
+        valid = statSync(full).isDirectory() && existsSync(join(full, 'SKILL.md'));
+      } catch {
+        valid = false;
+      }
+      if (!valid) broken.push(`${label}/${entry.name}`);
+    }
+  }
+  if (broken.length > 0) {
+    return {
+      id: 'skill-links',
+      status: 'fail',
+      detail: `${broken.length} 个悬空 Skill 软链：${broken.join('、')}（目标缺失，请修复链接或改用 ai:install-global-skills）`,
+    };
+  }
+  if (links === 0) {
+    return { id: 'skill-links', status: 'pass', detail: '未使用 Skill 软链（跳过）' };
+  }
+  return { id: 'skill-links', status: 'pass', detail: `${links} 个 Skill 软链全部有效` };
 }
 
 function checkHooksWiring(profile) {
@@ -192,6 +233,7 @@ function main() {
   const { results: apResults, profile } = checkAgentsAndProfile();
   checks.push(...apResults);
   checks.push(checkSkillsLayout());
+  checks.push(checkSkillLinks());
   checks.push(checkHooksWiring(profile));
   checks.push(checkProjectFacts());
   checks.push(runSubCheck('sync-adapters', 'scripts/ai-hooks/sync-adapters.mjs', [], 'Adapter 一致性'));
