@@ -13,8 +13,13 @@
 ```bash
 cp .env.example .env
 # 务必替换生产密钥：GATEWAY_JWT_SECRET、INTERNAL_API_TOKEN、ADMIN_API_KEY
+# 并设置 APP_ENV=production（未配置管理密钥时 Python 管理接口将 Fail-Closed）
 docker compose up -d --build
 ```
+
+> 管理台调用 Python 管理接口时，需在浏览器控制台执行
+> `localStorage.setItem('huida_admin_key', '<ADMIN_API_KEY>')`（或通过 CLI 的 `HUIDA_ADMIN_API_KEY` 环境变量）。
+> 生产环境未配置 `ADMIN_API_KEY` 时，管理接口会返回 503 而不是静默放行。
 
 ## 2. Nginx SSE 零缓冲反代配置核验
 

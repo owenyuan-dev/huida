@@ -115,7 +115,7 @@ class FeishuClient:
 def verify_dingtalk_signature(app_secret: str, timestamp: str, sign: str) -> bool:
     """校验钉钉企业机器人 Outgoing Webhook 签名：Base64(HMAC-SHA256(secret, timestamp + '\\n' + secret))。"""
     if not app_secret:
-        return True
+        return False
     string_to_sign = f"{timestamp}\n{app_secret}".encode()
     digest = hmac.new(app_secret.encode("utf-8"), string_to_sign, hashlib.sha256).digest()
     expected = base64.b64encode(digest).decode("utf-8")

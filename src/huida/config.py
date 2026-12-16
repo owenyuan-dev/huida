@@ -22,6 +22,9 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
+    # 运行环境：production 下管理端/内部接口未配置密钥时 Fail-Closed，避免公开部署裸奔
+    app_env: Literal["development", "production"] = "development"
+
     # 数据库配置（AI 引擎主写 AI 域表；业务分析表仅通过 readonly_database_url 只读访问）
     database_url: str = "postgresql://huida:huida_dev_only@127.0.0.1:5433/huida"
     readonly_database_url: str = "postgresql://readonly_analyst:readonly_dev_only@127.0.0.1:5433/huida"

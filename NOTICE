@@ -1,0 +1,8 @@
+# Third-Party Notices
+
+本项目部分前端脚手架与通用组件基于 Naive Ui Admin 构建：
+
+- Naive Ui Admin — MIT License — Copyright (c) 2021-present Naive Ui Admin
+- 原始许可证全文见 `web/LICENSE`
+
+其他第三方依赖的许可证以其各自包内的 LICENSE / NOTICE 为准。

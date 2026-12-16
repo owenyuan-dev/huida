@@ -2,17 +2,16 @@
 
 ## 1. 一行 `<script>` 嵌入企业 OA / ERP（Shadow DOM 样式隔离）
 
-构建产物为单文件自包含 UMD（`packages/widget/dist/huida-widget.umd.js`），内部已将 Markdown / 代码高亮样式注入 ShadowRoot 并集成 DOMPurify XSS 防护，零污染宿主页面样式：
+Web 管理台内置了单文件原生挂件 `web/public/widget/huida-widget.js`（Shadow DOM 隔离 + HTML 转义 + SSE 流式）；Vue 工程化版本位于 `packages/widget/`，构建产物为 `dist/huida-widget.umd.js`：
 
 ```html
-<script src="/widget/huida-widget.umd.js"></script>
+<script src="/widget/huida-widget.js"></script>
 <script>
-  window.HuidaAiWidget.init({
-    apiEndpoint: '/gateway-api/api/gateway', // 或直连 /rag-api/api/v1
+  window.HuidaWidget.mount('#kb-box', {     // 也可省略挂载点自动悬浮到 body
+    apiBase: '/rag-api/api/v1',              // 网关场景示例：/gateway-api/api/gateway
     bearerToken: 'your-intranet-jwt',        // 仅通过内存 JS 属性传递，不写入 DOM Attribute
     title: 'Huida 企业知识库助手',
     theme: 'light',                          // 支持 light | dark | auto
-    language: 'zh',                          // 支持 zh | en | auto
     kbIds: [1, 2]
   });
 </script>

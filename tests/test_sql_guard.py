@@ -1,4 +1,4 @@
-"""T1.7 Text2SQL AST 只读与部门权限纵深防御安全单测（18 条正反向用例）。"""
+"""T1.7 Text2SQL AST 只读与部门权限纵深防御安全单测（23 条正反向用例）。"""
 
 from __future__ import annotations
 
@@ -253,3 +253,23 @@ def test_21_handles_parenthesized_join_and_requires_allowed_departments() -> Non
 
     with pytest.raises(TypeError):
         validate_readonly_sql("SELECT order_no FROM orders")  # type: ignore[call-arg]
+
+
+def test_22_intersect_and_except_are_supported_and_scoped() -> None:
+    for keyword in ("INTERSECT", "EXCEPT"):
+        res = validate_readonly_sql(
+            f"SELECT order_no FROM orders {keyword} SELECT order_no FROM orders",
+            allowed_departments=["ops_dept"],
+        )
+        assert res.ok is True, res.reason
+        assert res.normalized_sql.count("orders.department_code IN ('ops_dept')") == 2
+
+
+def test_23_in_subquery_on_departments_gets_scoped_without_false_positive() -> None:
+    res = validate_readonly_sql(
+        "SELECT order_no FROM orders WHERE department_code IN (SELECT code FROM departments)",
+        allowed_departments=["ops_dept"],
+    )
+    assert res.ok is True, res.reason
+    assert "departments.code IN ('ops_dept')" in res.normalized_sql
+    assert "orders.department_code IN ('ops_dept')" in res.normalized_sql

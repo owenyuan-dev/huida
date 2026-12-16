@@ -1,6 +1,7 @@
 package com.huida.gateway.config;
 
 import io.netty.channel.ChannelOption;
+import jakarta.annotation.PostConstruct;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -22,6 +23,21 @@ public class GatewayProperties {
     private BigDecimal refundHitlThresholdYuan = new BigDecimal("200.00");
     private JwtConfig jwt = new JwtConfig();
     private RateLimitConfig rateLimit = new RateLimitConfig();
+
+    @PostConstruct
+    void validateProductionSecrets() {
+        if (!"production".equalsIgnoreCase(System.getenv().getOrDefault("APP_ENV", "development"))) {
+            return;
+        }
+        String jwtSecret = jwt.getSecret();
+        if (jwtSecret == null || jwtSecret.length() < 32 || jwtSecret.contains("huida-enterprise-gateway-2026")) {
+            throw new IllegalStateException("生产环境必须设置至少 32 字符的 GATEWAY_JWT_SECRET");
+        }
+        if (internalApiToken == null || internalApiToken.isBlank()
+                || internalApiToken.contains("change-in-prod")) {
+            throw new IllegalStateException("生产环境必须设置非默认的 INTERNAL_API_TOKEN");
+        }
+    }
 
     public String getRagEngineBaseUrl() {
         return ragEngineBaseUrl;

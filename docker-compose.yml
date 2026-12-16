@@ -7,6 +7,7 @@
 
 services:
   paradedb:
+    # 生产环境请将 latest 固定到经验证的版本/摘要，避免上游漂移导致索引语法变化
     image: paradedb/paradedb:latest
     container_name: huida-pg
     restart: unless-stopped
@@ -47,6 +48,7 @@ services:
     container_name: huida-gateway
     restart: unless-stopped
     environment:
+      APP_ENV: ${APP_ENV:-development}
       GATEWAY_PORT: 8090
       GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-change-me-in-prod-at-least-32-chars-secret-key}
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
@@ -75,11 +77,13 @@ services:
       - path: .env
         required: false
     environment:
+      APP_ENV: ${APP_ENV:-development}
       DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:-huida_dev_only}@paradedb:5432/${POSTGRES_DB:-huida}
       READONLY_DATABASE_URL: postgresql://readonly_analyst:readonly_dev_only@paradedb:5432/${POSTGRES_DB:-huida}
       JAVA_BIZ_BASE_URL: http://gateway:8090
       MCP_SERVER_URL: http://mcp:8020/mcp
       INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000"
     volumes:
@@ -115,10 +119,9 @@ services:
     container_name: huida-web
     restart: unless-stopped
     ports:
-      - "${WEB_PORT:-8088}:80"
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
     volumes:
       - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./submission/web-downloads:/usr/share/nginx/html/downloads:ro
     depends_on:
       api:
         condition: service_healthy

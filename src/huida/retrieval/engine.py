@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import time
 from concurrent.futures import Future, ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -15,6 +16,14 @@ from huida.providers.reranker import RerankProvider
 from huida.retrieval.query_rewriter import rewrite_and_decompose_query
 
 RetrievalMode = Literal["dense", "bm25", "hybrid"]
+
+# 进程级有界召回线程池：避免每个请求都创建/销毁 ThreadPoolExecutor（高并发下的线程抖动与资源开销）
+_RECALL_EXECUTOR = ThreadPoolExecutor(max_workers=8, thread_name_prefix="huida-recall")
+
+
+@contextmanager
+def _recall_pool():
+    yield _RECALL_EXECUTOR
 
 
 @dataclass
@@ -245,7 +254,7 @@ class RetrievalEngine:
         total_tasks = (len(q_vecs) if need_dense else 0) + (len(sub_queries) if need_bm25 else 0)
         if total_tasks > 1:
             t_par = time.perf_counter()
-            with ThreadPoolExecutor(max_workers=min(4, total_tasks)) as pool:
+            with _recall_pool() as pool:
                 dense_futs: list[Future[tuple[int, list[CandidateChunk]]]] = (
                     [pool.submit(_run_dense, qv) for qv in q_vecs] if need_dense else []
                 )

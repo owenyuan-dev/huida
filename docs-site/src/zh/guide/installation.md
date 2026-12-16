@@ -4,7 +4,7 @@
 
 - **Python**: 3.12+（推荐使用 `uv`）
 - **Java**: JDK 17 或 21 + Maven 3.9+
-- **Node.js**: 20+ / 22+ + pnpm 11+
+- **Node.js**: 20+ / 22+ + pnpm 12+
 - **容器**: Docker & Docker Compose v2
 
 ## 1. 启动基础设施（ParadeDB + Redis）
@@ -34,4 +34,4 @@ pnpm --dir web install
 pnpm --dir web dev
 ```
 
-打开 `http://127.0.0.1:8001`，可在「企业智能副驾驶」页面通过演示账号切换 `admin` / `ops_manager` / `rd_user` / `staff` 体验分级密级检索与大额退款审批闭环。
+打开 `http://127.0.0.1:8001`（Docker 部署入口为 `http://127.0.0.1:8088`），可在「企业智能副驾驶」页面通过演示账号切换 `admin` / `ops_manager` / `rd_user` / `staff` 体验分级密级检索与大额退款审批闭环。

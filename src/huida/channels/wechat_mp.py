@@ -17,7 +17,7 @@ import httpx
 def verify_wechat_mp_signature(token: str, timestamp: str, nonce: str, signature: str) -> bool:
     """校验微信小程序/公众号消息推送 SHA1 签名。"""
     if not token:
-        return True
+        return False
     raw = "".join(sorted([token, timestamp, nonce]))
     expected = hashlib.sha1(raw.encode("utf-8")).hexdigest()
     return hmac.compare_digest(expected, (signature or "").strip())

@@ -14,7 +14,7 @@ import httpx
 def verify_douyin_signature(client_secret: str, raw_body: bytes, signature: str) -> bool:
     """校验抖音开放平台 X-Douyin-Signature: sha1(client_secret + raw_body)。"""
     if not client_secret:
-        return True
+        return False
     payload = client_secret.encode("utf-8") + raw_body
     expected = hashlib.sha1(payload).hexdigest().lower()
     return hmac.compare_digest(expected, (signature or "").strip().lower())
@@ -23,7 +23,7 @@ def verify_douyin_signature(client_secret: str, raw_body: bytes, signature: str)
 def verify_doudian_signature(app_key: str, app_secret: str, raw_body: bytes, event_sign: str) -> bool:
     """校验抖店开放平台消息推送 Header `event-sign`: md5(app_key + raw_body + app_secret)。"""
     if not app_key or not app_secret:
-        return True
+        return False
     payload = app_key.encode("utf-8") + raw_body + app_secret.encode("utf-8")
     expected = hashlib.md5(payload).hexdigest().lower()
     return hmac.compare_digest(expected, (event_sign or "").strip().lower())

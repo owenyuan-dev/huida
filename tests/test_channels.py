@@ -263,3 +263,12 @@ def test_ecommerce_dedup_and_multiturn_memory() -> None:
         citations=[{"filename": "售后政策.pdf", "page_no": 4}],
     )
     assert "《售后政策.pdf》P4" in cleaned
+
+
+def test_webhook_verifiers_fail_closed_without_secret() -> None:
+    """未配置签名密钥时必须拒绝，而不是默认放行（防公网裸奔触发 RAG/LLM）。"""
+    assert verify_wechat_mp_signature("", "1", "2", "sig") is False
+    assert verify_douyin_signature("", b"{}", "sig") is False
+    assert verify_doudian_signature("", "", b"{}", "sig") is False
+    assert verify_ecommerce_hmac("", b"{}", "sig") is False
+    assert verify_dingtalk_signature("", "1", "sig") is False

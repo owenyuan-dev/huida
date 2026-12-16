@@ -66,7 +66,8 @@ export const generateDynamicRoutes = async (): Promise<RouteRecordRaw[]> => {
  * */
 let viewsModules: Record<string, () => Promise<Recordable>>;
 export const asyncImportRoute = (routes: AppRouteRecordRaw[] | undefined): void => {
-  viewsModules = viewsModules || import.meta.glob('../views/**/*.{vue,tsx}');
+  // 仅暴露实际保留的 RAG 业务页面，避免动态菜单引用已清理的上游 demo 页面
+  viewsModules = viewsModules || import.meta.glob('../views/rag/**/*.{vue,tsx}');
   if (!routes) return;
   routes.forEach((item) => {
     if (!item.component && item.meta?.frameSrc) {

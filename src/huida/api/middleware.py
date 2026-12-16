@@ -22,6 +22,7 @@ from huida.observability.logging import (
 )
 
 logger = logging.getLogger("huida.access")
+_insecure_admin_warned = False
 
 REQUEST_ID_HEADER = "X-Request-ID"
 INTERNAL_TOKEN_HEADER = "X-Internal-Token"
@@ -110,6 +111,60 @@ def is_admin_request(
     if not candidate and authorization and authorization.startswith("Bearer "):
         candidate = authorization[7:].strip()
     return bool(candidate and hmac.compare_digest(candidate, expected))
+
+
+def require_admin_key(
+    *,
+    x_admin_key: str | None,
+    authorization: str | None,
+    settings: Settings,
+) -> None:
+    """管理接口鉴权：配置了密钥则恒定时间比对；未配置时 production Fail-Closed，development 仅告警一次。"""
+    global _insecure_admin_warned
+    expected = (settings.admin_api_key or "").strip()
+    if not expected:
+        if settings.app_env == "production":
+            raise HTTPException(
+                status_code=503,
+                detail="服务未配置 ADMIN_API_KEY，生产环境已拒绝管理操作",
+            )
+        if not _insecure_admin_warned:
+            logger.warning(
+                "ADMIN_API_KEY 未配置：开发环境管理接口当前无鉴权。"
+                "生产部署请设置 APP_ENV=production 与 ADMIN_API_KEY。"
+            )
+            _insecure_admin_warned = True
+        return
+
+    candidate = (x_admin_key or "").strip()
+    if not candidate and authorization and authorization.startswith("Bearer "):
+        candidate = authorization[7:].strip()
+    if not candidate or not hmac.compare_digest(candidate, expected):
+        raise HTTPException(status_code=401, detail="缺少或无效的管理员 API Key")
+
+
+def require_widget_key(
+    *,
+    x_widget_key: str | None,
+    x_admin_key: str | None,
+    settings: Settings,
+) -> None:
+    """Widget 公开问答鉴权：管理员密钥可直接放行；配置了 WIDGET_API_KEY 时必须匹配。"""
+    admin_key = (settings.admin_api_key or "").strip()
+    if admin_key and x_admin_key and hmac.compare_digest(x_admin_key, admin_key):
+        return
+    expected_key = (settings.widget_api_key or "").strip()
+    if not expected_key:
+        if settings.app_env == "production":
+            raise HTTPException(
+                status_code=503,
+                detail="服务未配置 WIDGET_API_KEY，生产环境已拒绝公开问答请求",
+            )
+        return
+    if expected_key and (
+        not x_widget_key or not hmac.compare_digest(x_widget_key, expected_key)
+    ):
+        raise HTTPException(status_code=401, detail="无效的嵌入式 Widget API Key")
 
 
 def resolve_max_security_level(

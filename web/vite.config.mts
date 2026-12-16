@@ -22,6 +22,20 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
   const root = process.cwd();
   const env = loadEnv(mode, root);
   const viteEnv = wrapperEnv(env);
+  // 为缺失的自定义 .env 提供可运行的安全默认值；仓库内 .env.* 为演示默认配置
+  viteEnv.VITE_PORT = viteEnv.VITE_PORT || 5173;
+  viteEnv.VITE_PUBLIC_PATH = viteEnv.VITE_PUBLIC_PATH || '/';
+  viteEnv.VITE_GLOB_APP_TITLE = viteEnv.VITE_GLOB_APP_TITLE || 'Huida（慧答）';
+  viteEnv.VITE_GLOB_APP_SHORT_NAME = viteEnv.VITE_GLOB_APP_SHORT_NAME || 'huida';
+  viteEnv.VITE_USE_MOCK = viteEnv.VITE_USE_MOCK || 'false';
+  viteEnv.VITE_LOGGER_MOCK = viteEnv.VITE_LOGGER_MOCK ?? false;
+  viteEnv.VITE_PROXY = viteEnv.VITE_PROXY || [];
+  viteEnv.VITE_GLOB_API_URL = viteEnv.VITE_GLOB_API_URL || '/rag-api';
+  viteEnv.VITE_GLOB_API_URL_PREFIX = viteEnv.VITE_GLOB_API_URL_PREFIX || '';
+  viteEnv.VITE_GLOB_FILE_URL = viteEnv.VITE_GLOB_FILE_URL || '';
+  viteEnv.VITE_GLOB_UPLOAD_URL = viteEnv.VITE_GLOB_UPLOAD_URL || '/rag-api/api/v1/documents/upload';
+  viteEnv.VITE_BUILD_COMPRESS = viteEnv.VITE_BUILD_COMPRESS || 'none';
+  viteEnv.VITE_BUILD_COMPRESS_DELETE_ORIGIN_FILE = viteEnv.VITE_BUILD_COMPRESS_DELETE_ORIGIN_FILE ?? false;
   const { VITE_PUBLIC_PATH, VITE_PORT, VITE_PROXY } = viteEnv;
   const isBuild = command === 'build';
   return {

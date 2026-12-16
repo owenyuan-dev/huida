@@ -22,7 +22,7 @@ EcommercePlatform = Literal["taobao", "douyin_shop", "jd", "pdd", "youzan", "sho
 def verify_ecommerce_hmac(secret: str, raw_body: bytes, signature: str) -> bool:
     """校验电商 Webhook 请求头 X-Webhook-Signature (HMAC-SHA256 hex)。"""
     if not secret:
-        return True
+        return False
     expected = hmac.new(secret.encode("utf-8"), raw_body, hashlib.sha256).hexdigest()
     provided = (signature or "").strip().lower()
     if provided.startswith("sha256="):

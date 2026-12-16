@@ -1,5 +1,6 @@
 services:
   paradedb:
+    # 生产环境请将 latest 固定到经验证的版本/摘要，避免上游漂移导致索引语法变化
     image: paradedb/paradedb:latest
     container_name: huida-pg
     environment:
@@ -7,7 +8,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
       POSTGRES_DB: ${POSTGRES_DB:-huida}
     ports:
-      - "${POSTGRES_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
     volumes:
       - pg_data:/var/lib/postgresql
       - ../src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
@@ -23,7 +24,7 @@ services:
     container_name: huida-redis
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis_data:/data
     healthcheck:

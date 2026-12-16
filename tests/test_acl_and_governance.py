@@ -280,6 +280,7 @@ def test_stream_answer_persists_semantic_cache_with_security_level() -> None:
 
 
 def test_documents_chunks_endpoint_requires_admin_or_internal_auth(monkeypatch: pytest.MonkeyPatch) -> None:
+    from huida.api import helpers as helpers_mod
     from huida.api import main as main_mod
 
     monkeypatch.setattr(
@@ -287,6 +288,10 @@ def test_documents_chunks_endpoint_requires_admin_or_internal_auth(monkeypatch: 
         "get_settings",
         lambda: Settings(admin_api_key="admin-secret", internal_api_token="internal-secret"),
     )
+    def fake_settings() -> Settings:
+        return Settings(admin_api_key="admin-secret", internal_api_token="internal-secret")
+
+    monkeypatch.setattr(helpers_mod, "get_settings", fake_settings)
     app = create_app()
     client = TestClient(app, raise_server_exceptions=False)
 

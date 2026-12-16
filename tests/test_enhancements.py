@@ -146,9 +146,11 @@ def test_semantic_cache_hit_and_miss_flow() -> None:
             self.embedding_provider = FakeEmbed()
             self.llm_provider = None
             self.calls = 0
+            self.last_kwargs: dict[str, object] = {}
 
         def retrieve(self, **kwargs):
             self.calls += 1
+            self.last_kwargs = kwargs
             cand = CandidateChunk(
                 chunk_id=11,
                 parent_id=101,
@@ -209,7 +211,27 @@ def test_semantic_cache_hit_and_miss_flow() -> None:
 
     res2 = svc.answer(question="运营角色有什么权限？", kb_ids=[1], use_semantic_cache=True)
     assert res2["cache_hit"] is True
+
     assert res2["cache_similarity"] == 0.992
     assert res2["answer"] == "运营可新增与查询知识库 [1]。"
     assert retrieval.calls == 1
     assert llm.calls == 1
+
+    svc.answer(
+        question="运营角色有什么权限？",
+        kb_ids=[1],
+        use_semantic_cache=False,
+        allowed_departments=["rd_dept"],
+    )
+    assert retrieval.last_kwargs["allowed_departments"] == ["rd_dept"]
+
+
+def test_semantic_cache_key_is_scoped_by_department() -> None:
+    from huida.db.repository import DatabaseRepository
+
+    rd = DatabaseRepository._kb_ids_cache_key([1], max_security_level=2, allowed_departments=["rd"])
+    ops = DatabaseRepository._kb_ids_cache_key([1], max_security_level=2, allowed_departments=["ops"])
+    admin = DatabaseRepository._kb_ids_cache_key([1], max_security_level=2, allowed_departments=["*"])
+    assert rd != ops
+    assert "dept=rd" in rd
+    assert "dept=" not in admin

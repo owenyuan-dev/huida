@@ -110,7 +110,7 @@ def _sanitize_departments(allowed_departments: Sequence[str] | None) -> tuple[bo
 def _is_readonly_query_root(node: exp.Expression) -> bool:
     if isinstance(node, exp.Select):
         return True
-    if isinstance(node, exp.Union):
+    if isinstance(node, exp.SetOperation):
         return _is_readonly_query_root(node.this) and _is_readonly_query_root(node.expression)
     return False
 
@@ -199,7 +199,8 @@ def _inject_department_filters(
 
         existing_where = select.args.get("where")
         if isinstance(existing_where, exp.Where) and existing_where.this is not None:
-            wrapped_existing = exp.Paren(this=existing_where.this.copy())
+            # 必须在原 AST 节点上包裹，避免 copy 导致后续 covered_table_ids 身份校验失效
+            wrapped_existing = exp.Paren(this=existing_where.this)
             existing_where.set("this", exp.and_(wrapped_existing, exp.Paren(this=combined_scope)))
         else:
             select.set("where", exp.Where(this=combined_scope))
@@ -295,15 +296,21 @@ def validate_readonly_sql(
     if not real_tables:
         return SqlValidationResult(ok=False, reason="仅允许针对白名单业务表执行查询，禁止无表查询")
 
-    # 强制注入部门权限过滤并验证所有真实业务表均已被覆盖（Fail-Closed）
-    covered_ids = _inject_department_filters(ast, cte_names, departments)
+    # 注入前先验证所有真实业务表都位于可被遍历注入的 SELECT 作用域（Fail-Closed）。
+    # 注入过程会重建部分 AST 节点，因此不能依赖注入后的对象 id 做身份比对。
     if "*" not in departments:
-        uncovered = [t.name for t in real_tables if id(t) not in covered_ids]
+        coverable_ids: set[int] = set()
+        for select in ast.find_all(exp.Select):
+            for table_node, _tname, _qualifier in _direct_tables_in_select(select, cte_names):
+                coverable_ids.add(id(table_node))
+        uncovered = [t.name for t in real_tables if id(t) not in coverable_ids]
         if uncovered:
             return SqlValidationResult(
                 ok=False,
                 reason=f"存在无法安全注入部门权限过滤的表引用: {', '.join(uncovered)}",
             )
+
+    _inject_department_filters(ast, cte_names, departments)
 
     # 强制 LIMIT 上限钳制
     ast = _clamp_limit(ast, max_limit=max_limit)

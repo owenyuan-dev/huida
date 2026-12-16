@@ -12,6 +12,7 @@ from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, Re
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import PlainTextResponse, Response
 
+from huida.api.middleware import require_widget_key
 from huida.channels.base import ChannelMessage, CustomerServiceOrchestrator, parse_kb_ids_csv
 from huida.channels.douyin import (
     DouyinClient,
@@ -52,6 +53,12 @@ from huida.channels.wecom import (
 from huida.config import get_settings
 
 logger = logging.getLogger(__name__)
+
+
+def _require_setting(value: str, name: str) -> None:
+    """Webhook 配置缺失时 Fail-Closed，避免未验签的外部消息直接触发 RAG/LLM。"""
+    if not (value or "").strip():
+        raise HTTPException(status_code=503, detail=f"未配置 {name}，Webhook 已拒绝请求")
 
 
 def build_channels_router(
@@ -280,6 +287,7 @@ def build_channels_router(
         echostr: str = Query(...),
     ) -> str:
         s = get_settings()
+        _require_setting(s.wechat_mp_token, "WECHAT_MP_TOKEN")
         if not verify_wechat_mp_signature(s.wechat_mp_token, timestamp, nonce, signature):
             raise HTTPException(status_code=403, detail="微信公众平台签名校验失败")
         return echostr
@@ -293,7 +301,8 @@ def build_channels_router(
         nonce: str = Query(default=""),
     ) -> Response:
         s = get_settings()
-        if s.wechat_mp_token and not verify_wechat_mp_signature(s.wechat_mp_token, timestamp, nonce, signature):
+        _require_setting(s.wechat_mp_token, "WECHAT_MP_TOKEN")
+        if not verify_wechat_mp_signature(s.wechat_mp_token, timestamp, nonce, signature):
             raise HTTPException(status_code=403, detail="微信公众平台签名校验失败")
 
         raw_body = await request.body()
@@ -365,7 +374,8 @@ def build_channels_router(
     ) -> dict[str, Any]:
         s = get_settings()
         raw_body = await request.body()
-        if s.douyin_client_secret and not verify_douyin_signature(
+        _require_setting(s.douyin_client_secret, "DOUYIN_CLIENT_SECRET")
+        if not verify_douyin_signature(
             s.douyin_client_secret, raw_body, x_douyin_signature or ""
         ):
             raise HTTPException(status_code=403, detail="抖音 Webhook 签名校验失败")
@@ -428,7 +438,9 @@ def build_channels_router(
         """抖店开放平台消息推送（支持 MD5 验签、tag='0' 探活与飞鸽买家消息 RAG 问答）。"""
         s = get_settings()
         raw_body = await request.body()
-        if s.doudian_app_key and s.doudian_app_secret and not verify_doudian_signature(
+        _require_setting(s.doudian_app_key, "DOUDIAN_APP_KEY")
+        _require_setting(s.doudian_app_secret, "DOUDIAN_APP_SECRET")
+        if not verify_doudian_signature(
             s.doudian_app_key, s.doudian_app_secret, raw_body, event_sign or ""
         ):
             raise HTTPException(status_code=403, detail="抖店开放平台 event-sign 验签失败")
@@ -486,7 +498,8 @@ def build_channels_router(
     ) -> dict[str, Any]:
         s = get_settings()
         raw_body = await request.body()
-        if s.ecommerce_webhook_secret and not verify_ecommerce_hmac(
+        _require_setting(s.ecommerce_webhook_secret, "ECOMMERCE_WEBHOOK_SECRET")
+        if not verify_ecommerce_hmac(
             s.ecommerce_webhook_secret, raw_body, x_webhook_signature or ""
         ):
             raise HTTPException(status_code=403, detail="电商 Webhook HMAC-SHA256 签名校验失败")
@@ -509,8 +522,7 @@ def build_channels_router(
         x_widget_key: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         s = get_settings()
-        if s.widget_api_key and (not x_widget_key or not hmac.compare_digest(x_widget_key, s.widget_api_key)):
-            raise HTTPException(status_code=401, detail="无效的 Widget/Copilot API Key")
+        require_widget_key(x_widget_key=x_widget_key, x_admin_key=None, settings=s)
         return handle_ecommerce_copilot(
             get_orchestrator(),
             body,
@@ -524,14 +536,14 @@ def build_channels_router(
         background_tasks: BackgroundTasks,
     ) -> dict[str, Any]:
         s = get_settings()
+        _require_setting(s.feishu_verification_token, "FEISHU_VERIFICATION_TOKEN")
         try:
             payload = await request.json()
         except Exception as exc:
             raise HTTPException(status_code=400, detail=f"无效的飞书 JSON 请求体: {exc}") from exc
-        if s.feishu_verification_token:
-            req_token = str(payload.get("token") or (payload.get("header") or {}).get("token") or "")
-            if not hmac.compare_digest(req_token, s.feishu_verification_token):
-                raise HTTPException(status_code=403, detail="飞书 Verification Token 校验失败")
+        req_token = str(payload.get("token") or (payload.get("header") or {}).get("token") or "")
+        if not hmac.compare_digest(req_token, s.feishu_verification_token):
+            raise HTTPException(status_code=403, detail="飞书 Verification Token 校验失败")
         event = parse_feishu_event(payload)
         if event.is_challenge:
             return {"challenge": event.challenge}
@@ -593,7 +605,8 @@ def build_channels_router(
         sign: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         s = get_settings()
-        if s.dingtalk_app_secret and not verify_dingtalk_signature(
+        _require_setting(s.dingtalk_app_secret, "DINGTALK_APP_SECRET")
+        if not verify_dingtalk_signature(
             s.dingtalk_app_secret, timestamp or "", sign or ""
         ):
             raise HTTPException(status_code=403, detail="钉钉机器人签名校验失败")

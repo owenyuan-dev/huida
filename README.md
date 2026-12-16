@@ -1,6 +1,6 @@
 # Huida（慧答）v2 — 单企业内网私有化 AI 知识库与业务副驾驶平台
 
-> **核心技术栈**：`Java 17/21 + Spring Boot 3.4 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 17 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
+> **核心技术栈**：`Java 17/21 + Spring Boot 3.4 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
 
 **一句话定位**：面向中大型企业内网私有化部署的 **一企一实例 AI 业务副驾驶**——以 **Java WebFlux 独占业务写事务与权限治理、Python FastAPI 专注 Hybrid RAG / Safe Text2SQL / LangGraph HITL 编排** 的双后端解耦架构，支持开发期云端大模型与内网 **vLLM / Ollama (`local_openai`)** 零代码离线切换，并通过一行 `<script>` / `uni-app` 插件嵌入任意业务系统。
 
@@ -40,7 +40,7 @@ flowchart LR
   end
 
   subgraph Data["数据与模型层（支持 Air-Gapped 离线部署）"]
-    PG[("ParadeDB (PG 17)<br/>pgvector HNSW + BM25<br/>业务表 + Checkpoints + readonly_analyst")]
+    PG[("ParadeDB (PG 18)<br/>pgvector HNSW + BM25<br/>业务表 + Checkpoints + readonly_analyst")]
     REDIS[("Redis 7<br/>Reactive Lua 令牌桶")]
     LLM["阿里云百炼 / DeepSeek<br/>或内网 vLLM / Ollama (local_openai)"]
   end
@@ -93,11 +93,11 @@ flowchart LR
 
 | 验证维度 | 命令 / 场景 | 实测结果 |
 | :--- | :--- | :--- |
-| **Python AI 引擎单测** | `uv run pytest -v` + `uv run ruff check` | **98 passed**（覆盖密级 ACL、25 条 SQL 注入攻防、HITL 恢复、断连止损、跨服务契约与双模式评测） |
+| **Python AI 引擎单测** | `uv run pytest --cov=huida` + `uv run ruff check` | **106 passed / 行覆盖率 66%**（覆盖密级 ACL、SQL 注入攻防、HITL 恢复、断连止损、跨服务契约与双模式评测） |
 | **Java 治理与并发锁单测** | `mvn -f gateway-java/pom.xml test`（JDK 17） | **15 passed**（含 8 线程并发退款悲观锁仅 1 次成功、Reactive Lua 限流、审批补偿与越权拦截） |
 | **ParadeDB `EXPLAIN` 实测** | 真库 `EXPLAIN (ANALYZE, BUFFERS)`（`huida-pg :5433`） | 部门+状态查询命中 `idx_orders_dept_status` **`0.129 ms`**；退款悲观锁命中 `LockRows -> Index Scan (orders_order_no_key)` **`0.110 ms`** 单行锁 |
 | **多端构建与文档站** | `web/` + `packages/{widget,cli}` + `docs-site/` | 全部 TypeScript 校验与构建通过，VitePress 零死链 |
-| **AI 工程治理体检** | `node scripts/ai-hooks/doctor.mjs` | **9/9 通过**（0 error / 0 warning） |
+| **AI 工程治理体检** | `node scripts/ai-hooks/doctor.mjs` | **9 pass / 0 fail**（干净克隆可能含 1 个 Hooks 未接线提醒，运行 `ai:setup-adapters` 后消除） |
 
 ### 2. 40 题 Hybrid RAG 异源消融实验（`E0–E5` 实测精选）
 
@@ -141,8 +141,9 @@ flowchart LR
 ```bash
 cp .env.example .env
 # 开发期填入云端模型 Key；内网离线环境设置 LLM_PROVIDER=local_openai 指向 vLLM / Ollama
+# 局域网/生产部署务必设置 APP_ENV=production、ADMIN_API_KEY、INTERNAL_API_TOKEN，并替换默认密码
 docker compose up -d --build
-# 访问管理台与副驾驶：http://127.0.0.1:8088（演示账号：admin / ops_manager / rd_user / staff，密码 123456）
+# 访问管理台与副驾驶：http://127.0.0.1:8088（演示账号：admin / ops_manager / rd_user / staff，密码 123456；仅限本地演示，生产请移除演示账号）
 ```
 
 ### 2. 本地开发与全量测试
@@ -191,3 +192,8 @@ uv run python eval/run_agent_eval.py --mode live --gateway-url http://127.0.0.1:
 - **多端嵌入与挂件/SDK 集成指南**：[docs/embedded-integration-guide.md](./docs/embedded-integration-guide.md)
 - **双量化评测说明（40 题 RAG + 30 题 Agent）**：[eval/README.md](./eval/README.md)
 - **AI 协作工程治理入口**：[AGENTS.md](./AGENTS.md)
+- **安全报告与部署基线**：[SECURITY.md](./SECURITY.md) · **贡献指南**：[CONTRIBUTING.md](./CONTRIBUTING.md)
+
+## License
+
+MIT，详见 [LICENSE](./LICENSE)。前端脚手架基于 Naive Ui Admin（MIT），第三方声明见 [NOTICE](./NOTICE)。

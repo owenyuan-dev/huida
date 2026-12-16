@@ -138,6 +138,7 @@ class ChatService:
         use_semantic_cache: bool,
         retrieval_mode: RetrievalMode = "hybrid",
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> tuple[list[float] | None, dict[str, Any] | None, int]:
         if not self._can_use_semantic_cache(
             question=question,
@@ -150,8 +151,12 @@ class ChatService:
             has_entries_fn = getattr(self.repo, "has_semantic_cache_entries", None)
             if callable(has_entries_fn):
                 has_entries = (
-                    has_entries_fn(kb_ids, max_security_level=max_security_level)
-                    if max_security_level is not None
+                    has_entries_fn(
+                        kb_ids,
+                        max_security_level=max_security_level,
+                        allowed_departments=allowed_departments,
+                    )
+                    if max_security_level is not None or allowed_departments is not None
                     else has_entries_fn(kb_ids)
                 )
                 if not has_entries:
@@ -163,9 +168,19 @@ class ChatService:
                     query_vec=q_vec,
                     min_similarity=0.96,
                     max_security_level=max_security_level,
+                    allowed_departments=allowed_departments,
                 )
             else:
-                hit = self.repo.lookup_semantic_cache(kb_ids=kb_ids, query_vec=q_vec, min_similarity=0.96)
+                lookup_kwargs: dict[str, Any] = {
+                    "kb_ids": kb_ids,
+                    "query_vec": q_vec,
+                    "min_similarity": 0.96,
+                }
+                if max_security_level is not None:
+                    lookup_kwargs["max_security_level"] = max_security_level
+                if allowed_departments is not None:
+                    lookup_kwargs["allowed_departments"] = allowed_departments
+                hit = self.repo.lookup_semantic_cache(**lookup_kwargs)
             return q_vec, hit, int((time.perf_counter() - t0) * 1000)
         except Exception:
             return None, None, 0
@@ -184,6 +199,7 @@ class ChatService:
         is_refused: bool,
         top_score: float | None,
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> None:
         if not self._can_use_semantic_cache(
             question=question,
@@ -211,21 +227,12 @@ class ChatService:
             }
             if max_security_level is not None:
                 kwargs["max_security_level"] = max_security_level
+            if allowed_departments is not None:
+                kwargs["allowed_departments"] = allowed_departments
             self.repo.save_semantic_cache(**kwargs)
         except TypeError:
-            if vec is not None:
-                try:
-                    self.repo.save_semantic_cache(
-                        kb_ids=kb_ids,
-                        question=question,
-                        query_vec=vec,
-                        answer=answer,
-                        citations=citations,
-                        top_score=top_score,
-                        model=self.llm_provider.model,
-                    )
-                except Exception:
-                    pass
+            # 兼容旧仓储时宁可不写缓存，也不能落一条缺少密级/部门作用域的缓存
+            return
         except Exception:
             pass
 
@@ -245,6 +252,7 @@ class ChatService:
         use_semantic_cache: bool = False,
         user_id: str = "anonymous",
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> dict[str, Any]:
         """同步问答接口（供批量消融实验、小程序非流式降级、全渠道客服与语义缓存加速调用）。"""
         t_start = time.perf_counter()
@@ -254,6 +262,7 @@ class ChatService:
             use_semantic_cache=use_semantic_cache,
             retrieval_mode=retrieval_mode,
             max_security_level=max_security_level,
+            allowed_departments=allowed_departments,
         )
         if cache_hit is not None:
             total_ms = int((time.perf_counter() - t_start) * 1000)
@@ -314,6 +323,8 @@ class ChatService:
         }
         if max_security_level is not None:
             retrieve_kwargs["max_security_level"] = max_security_level
+        if allowed_departments is not None:
+            retrieve_kwargs["allowed_departments"] = allowed_departments
         trace = self.retrieval_engine.retrieve(**retrieve_kwargs)
 
         context_text, citations = build_citation_context(
@@ -345,6 +356,7 @@ class ChatService:
             is_refused=trace.is_refused,
             top_score=trace.top_score,
             max_security_level=max_security_level,
+            allowed_departments=allowed_departments,
         )
 
         log_id = self.repo.save_qa_log(
@@ -402,6 +414,7 @@ class ChatService:
         use_semantic_cache: bool = False,
         user_id: str = "anonymous",
         max_security_level: int | None = None,
+        allowed_departments: list[str] | None = None,
     ) -> Iterator[str]:
         """SSE 流式问答：按 status → citations → delta → done 协议推送（支持语义缓存极速命中与异常 error 事件兜底）。"""
         t_start = time.perf_counter()
@@ -414,6 +427,7 @@ class ChatService:
                 use_semantic_cache=use_semantic_cache,
                 retrieval_mode=retrieval_mode,
                 max_security_level=max_security_level,
+                allowed_departments=allowed_departments,
             )
             if cache_hit is not None:
                 timings = {"cache_ms": cache_ms, "ttft_ms": cache_ms}
@@ -487,6 +501,8 @@ class ChatService:
             }
             if max_security_level is not None:
                 stream_retrieve_kwargs["max_security_level"] = max_security_level
+            if allowed_departments is not None:
+                stream_retrieve_kwargs["allowed_departments"] = allowed_departments
             trace: RetrievalDebugTrace = self.retrieval_engine.retrieve(**stream_retrieve_kwargs)
 
             context_text, citations = build_citation_context(
@@ -544,6 +560,7 @@ class ChatService:
                 is_refused=trace.is_refused,
                 top_score=trace.top_score,
                 max_security_level=max_security_level,
+                allowed_departments=allowed_departments,
             )
 
             log_id = self.repo.save_qa_log(

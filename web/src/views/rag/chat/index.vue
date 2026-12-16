@@ -259,6 +259,7 @@
   import { computed, nextTick, onMounted, ref, watch } from 'vue';
   import { useMessage } from 'naive-ui';
   import MarkdownIt from 'markdown-it';
+  import { sanitizeHtml } from '@/utils/sanitize';
   import ChunkDetailView from '../components/ChunkDetailView.vue';
   import {
     getHealth,
@@ -393,7 +394,7 @@
 
   function renderAnswerHtml(msg: ChatMessage): string {
     if (!msg.content) return '';
-    const html = md.render(msg.content);
+    const html = sanitizeHtml(md.render(msg.content));
     if (!msg.citations.length) return html;
     const validRefs = new Set(msg.citations.map((c) => c.ref_index));
     // 仅替换 HTML 标签外部且存在于 citations 中的 [N] 角标
