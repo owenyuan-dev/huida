@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "template": "agent-harness",
-  "version": "0.12.1",
+  "version": "0.12.3",
   "generatedAt": "2026-12-17",
   "files": {
     ".agents/agents/code-researcher.md": "4ebed980adc7e3e70b4f6bbb4ac26b7a2701220cfeebf03eed30b340f67585f4",
@@ -59,6 +59,7 @@
     ".agents/skills/testing-qa/references/browser-qa.md": "50e355feb4f67885f6cd577d0e1cf89ddb5576272ed465ba37b5fc01f7223146",
     ".agents/skills/testing-qa/SKILL.md": "f95525c1718ec80d34efce46706ca675997f29bc2909c9a142cc625385b42e36",
     ".agents/skills/vue3-typescript-skill/SKILL.md": "3f635e99084341e37c5bb78245899efa161edfda895bbbba9dd1a8cb38c2c5c8",
+    ".agents/stack-skills.md": "04d3c97507dfa5517d0b7881fe6912de83938bc243346c761610bd371390bb11",
     ".agents/templates/development-plan-template.md": "d7dd9496b24f7f8b78d63546aa6df8558ba40e4d24a86ae886989b9cb6f239cb",
     ".agents/templates/env-example-template.md": "5e432ada4c5f38f01ccfa87b845ed75b3ba6290e6464b9368538c21255454ac3",
     ".agents/templates/local-dev-and-deploy-template.md": "395dfb3e292772c8600a2953a58f2d5701f6e6f857d1d61fb56f742c58650811",
@@ -66,7 +67,7 @@
     ".agents/templates/README.md": "4c20695c9b6c597c9a14172959792e89387a737c62449f4ec93dbd9ca80386c2",
     ".agents/templates/test-plan-template.md": "abe15121fa089d7f95044a333be55ff32efd89a48e81897a43d56321fc8b273e",
     ".codex/hooks.json": "80fda997da990f5f30dd591fe82d17e7ee58711ac7cb2b87ecbd18f59789c73e",
-    "AGENTS.md": "aff183cd042f43b36680fa1043ef624c488f1ff907e6abb203f6d2e243e53e75",
+    "AGENTS.md": "52a0a2021ab42fa841c094888f5628cc94fa324e4a9f4f9011409166441d2ba7",
     "scripts/ai-hooks/ai-metrics.mjs": "4d262debe8cfd59bfdb38b9eb92d64bc3d330bf4a4d465458035f1f5129f3ea2",
     "scripts/ai-hooks/doctor.mjs": "9045f043dbe63a282297e198ede2309459c3bbc681eeff587ce64a721e8e8f9d",
     "scripts/ai-hooks/lib/adapter-registry.mjs": "d2018c44ee69f54800ad3ba0b96d43e1db1690317c5dc6dbf689777816f456fd",
