@@ -133,6 +133,7 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             x_admin_key=x_admin_key,
             authorization=authorization,
             x_internal_token=x_internal_token,
+            language=body.language,
             settings=settings,
         )
         if trusted_internal and (x_user_id or "").strip():

@@ -57,6 +57,7 @@ def build_chat_router() -> APIRouter:
             x_admin_key=x_admin_key,
             authorization=authorization,
             x_internal_token=x_internal_token,
+            language=body.language,
         )
         allowed_depts = resolve_allowed_departments(
             body_departments=None,
@@ -116,6 +117,7 @@ def build_chat_router() -> APIRouter:
             x_admin_key=x_admin_key,
             authorization=authorization,
             x_internal_token=x_internal_token,
+            language=body.language,
         )
         allowed_depts = resolve_allowed_departments(
             body_departments=None,

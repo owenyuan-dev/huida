@@ -225,6 +225,31 @@ export interface OptimizationOverviewResponse {
   suggestions: OptimizationSuggestion[];
 }
 
+export interface ContactTranscriptItem {
+  role: 'user' | 'assistant';
+  content: string;
+}
+
+export interface ContactRequestItem {
+  id: number;
+  name: string;
+  contact: string;
+  message: string;
+  transcript_json: ContactTranscriptItem[];
+  page_url: string;
+  language: string;
+  source: string;
+  status: 'new' | 'triaged' | 'in_progress' | 'replied' | 'closed';
+  ai_category: string;
+  ai_urgency: string;
+  ai_summary: string;
+  ai_suggested_reply: string;
+  ai_error: string;
+  notified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
 function getAuthHeaders(): Record<string, string> {
   const headers: Record<string, string> = {};
   try {
@@ -534,4 +559,40 @@ export async function streamChat(
   if (streamError) {
     throw new Error(streamError);
   }
+}
+
+export async function listContactRequests(params: {
+  status?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: ContactRequestItem[]; limit: number; offset: number }> {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  query.set('limit', String(params.limit ?? 50));
+  query.set('offset', String(params.offset ?? 0));
+  return requestJson(`/contact?${query.toString()}`);
+}
+
+export async function updateContactRequest(
+  id: number,
+  status: ContactRequestItem['status'],
+): Promise<{ item: { id: number; status: string; updated_at: string } }> {
+  return requestJson(`/contact/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function downloadContactRequestsCsv(): Promise<void> {
+  const resp = await fetch(`${RAG_BASE}/contact/export.csv`, { headers: getAuthHeaders() });
+  if (!resp.ok) {
+    throw new Error(`${resp.status} ${resp.statusText}`);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'contact-requests.csv';
+  link.click();
+  URL.revokeObjectURL(url);
 }

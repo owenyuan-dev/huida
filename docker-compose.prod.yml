@@ -3,7 +3,7 @@
 
 services:
   caddy:
-    image: caddy:2.8-alpine
+    image: caddy:2.11-alpine
     container_name: huida-caddy
     restart: unless-stopped
     ports:
@@ -44,6 +44,8 @@ services:
       WIDGET_API_KEY: ${WIDGET_API_KEY:?}
       CORS_ORIGINS: ${CORS_ORIGINS:?请设置明确域名白名单}
       PUBLIC_WIDGET_KB_IDS: ${PUBLIC_WIDGET_KB_IDS:-}
+      PUBLIC_WIDGET_KB_IDS_ZH: ${PUBLIC_WIDGET_KB_IDS_ZH:-}
+      PUBLIC_WIDGET_KB_IDS_EN: ${PUBLIC_WIDGET_KB_IDS_EN:-}
       REDIS_URL: redis://redis:6379/0
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}

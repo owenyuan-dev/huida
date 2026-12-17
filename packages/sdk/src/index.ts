@@ -32,6 +32,7 @@ export interface WidgetConfig {
 
 export interface ChatOptions {
   question: string;
+  language?: 'zh' | 'en' | 'auto';
   kb_ids?: number[] | null;
   retrieval_mode?: RetrievalMode;
   use_rerank?: boolean;

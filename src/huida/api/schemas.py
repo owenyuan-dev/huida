@@ -15,6 +15,7 @@ class KnowledgeBaseCreate(BaseModel):
 
 class ChatRequest(BaseModel):
     question: str = Field(..., min_length=1, max_length=2000)
+    language: Literal["zh", "en", "auto"] = "auto"
     kb_ids: list[int] | None = Field(default=None, description="限定检索的知识库 ID 列表（供 RBAC 权限过滤）")
     retrieval_mode: Literal["dense", "bm25", "hybrid"] = "hybrid"
     use_rerank: bool = True
@@ -71,6 +72,7 @@ class IgnoreGapRequest(BaseModel):
 
 class AgentStreamRequest(BaseModel):
     query: str = Field(..., min_length=1, max_length=2000)
+    language: Literal["zh", "en", "auto"] = "auto"
     thread_id: str = Field(default="", max_length=128)
     kb_ids: list[int] | None = None
     allowed_departments: list[str] | None = None

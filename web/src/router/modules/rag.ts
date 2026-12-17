@@ -8,6 +8,7 @@ import {
   StatsChartOutline,
   SparklesOutline,
   ShieldCheckmarkOutline,
+  MailUnreadOutline,
 } from '@vicons/ionicons5';
 
 const routes: Array<RouteRecordRaw> = [
@@ -109,6 +110,31 @@ const routes: Array<RouteRecordRaw> = [
           keepAlive: true,
         },
         component: () => import('@/views/rag/evaluation/index.vue'),
+      },
+    ],
+  },
+  {
+    path: '/leads',
+    name: 'LeadsRoot',
+    redirect: '/leads/contacts',
+    component: Layout,
+    meta: {
+      title: 'route.rag_contacts',
+      icon: renderIcon(MailUnreadOutline),
+      sort: 5,
+      isRoot: true,
+      activeMenu: 'rag_contacts',
+    },
+    children: [
+      {
+        path: 'contacts',
+        name: 'rag_contacts',
+        meta: {
+          title: 'route.rag_contacts',
+          icon: renderIcon(MailUnreadOutline),
+          keepAlive: true,
+        },
+        component: () => import('@/views/rag/contacts/index.vue'),
       },
     ],
   },

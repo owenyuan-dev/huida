@@ -32,6 +32,23 @@ function normalizeApiBase(raw?: string): string {
   return cleaned || '/rag-api/api/v1';
 }
 
+function headingAnchor(headingPath: string): string {
+  const last = (headingPath || '').split('>').pop()?.trim() || '';
+  return last
+    .toLowerCase()
+    .replace(/[`*_~[\](){}:：，。！？、；;,.!?'"“”‘’/\\|<>]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function citationUrl(citation: Citation): string | undefined {
+  if (!citation.source_url) return undefined;
+  if (citation.source_url.includes('#')) return citation.source_url;
+  const anchor = headingAnchor(citation.heading_path || '');
+  return anchor ? `${citation.source_url}#${anchor}` : citation.source_url;
+}
+
 export function useHuidaChat(options: UseHuidaChatOptions) {
   const messages = ref<WidgetMessage[]>([]);
   const isLoading = ref(false);
@@ -107,6 +124,7 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
       await client.chatStream(
         {
           question,
+          language: currentLang.value === 'zh' ? 'zh' : 'en',
           kb_ids: options.getKbIds() ?? null,
           use_query_rewrite: isDeepThinkingEnabled.value,
           use_semantic_cache: true,
@@ -124,7 +142,7 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
               filename: `${c.filename} (P.${c.page_no})`,
               pageNo: c.page_no,
               similarity: typeof c.rerank_score === 'number' ? Math.max(0, Math.min(1, c.rerank_score)) : 0.85,
-              url: c.source_url
+              url: citationUrl(c)
             }));
           },
           onDelta: delta => {

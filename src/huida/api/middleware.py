@@ -119,6 +119,7 @@ def resolve_effective_kb_ids(
     x_admin_key: str | None,
     authorization: str | None,
     x_internal_token: str | None,
+    language: str | None = None,
     settings: Settings | None = None,
 ) -> list[int] | None:
     """公网挂件强制使用服务端固定公开 KB，管理端/内部网关请求保留原值。"""
@@ -130,7 +131,7 @@ def resolve_effective_kb_ids(
     )
     if trusted:
         return requested
-    pinned = settings.public_kb_ids()
+    pinned = settings.public_kb_ids(language)
     if pinned:
         return pinned
     if settings.app_env == "production":

@@ -114,6 +114,26 @@ def test_public_kb_missing_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None
     assert exc.value.status_code == 503
 
 
+def test_public_kb_language_routing(monkeypatch: pytest.MonkeyPatch) -> None:
+    settings = Settings(
+        app_env="production",
+        internal_api_token="internal-token-123456",
+        public_widget_kb_ids="1,2",
+        public_widget_kb_ids_zh="3",
+        public_widget_kb_ids_en="4",
+    )
+    monkeypatch.setattr("huida.api.middleware.get_settings", lambda: settings)
+    assert resolve_effective_kb_ids(
+        None, x_admin_key=None, authorization=None, x_internal_token=None, language="zh"
+    ) == [3]
+    assert resolve_effective_kb_ids(
+        None, x_admin_key=None, authorization=None, x_internal_token=None, language="en"
+    ) == [4]
+    assert resolve_effective_kb_ids(
+        None, x_admin_key=None, authorization=None, x_internal_token=None, language="auto"
+    ) == [1, 2]
+
+
 def test_client_ip_prefers_forwarded_for(monkeypatch: pytest.MonkeyPatch) -> None:
     from huida.api.public_guard import client_ip
 

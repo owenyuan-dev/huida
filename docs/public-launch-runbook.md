@@ -39,6 +39,9 @@ uv run python scripts/sync_docs.py \
 
 ```env
 PUBLIC_WIDGET_KB_IDS=<zh_id>,<en_id>
+# 或按语言拆分（推荐）
+PUBLIC_WIDGET_KB_IDS_ZH=<zh_id>
+PUBLIC_WIDGET_KB_IDS_EN=<en_id>
 ```
 
 重启 API：`docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d api`。
@@ -49,6 +52,15 @@ PUBLIC_WIDGET_KB_IDS=<zh_id>,<en_id>
 - 官网：按 `packages/widget/examples/nextjs/README.md` 配置 Vercel 环境变量并渲染 `<HuidaWidget />`。
 
 ## 6. 冒烟清单
+
+可执行脚本：
+
+```bash
+HUIDA_BASE_URL=https://kb.owenyuan.dev \
+HUIDA_WIDGET_KEY='<WIDGET_API_KEY>' \
+HUIDA_ADMIN_KEY='<ADMIN_API_KEY>' \
+python3 scripts/smoke_test.py
+```
 
 ```bash
 # 无 Key 应 401/503

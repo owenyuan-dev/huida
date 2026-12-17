@@ -7,6 +7,7 @@ export default {
   rag_knowledge: '知识库管理',
   rag_debug: '检索对比调试台',
   rag_evaluation: '评测与系统监控',
+  rag_contacts: '联系表单与线索',
   rag_agent: '企业智能副驾驶',
   rag_approvals: '人工审批工作台',
   dashboard: 'Dashboard',

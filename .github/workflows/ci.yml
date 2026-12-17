@@ -105,3 +105,43 @@ jobs:
         run: |
           pnpm install --frozen-lockfile
           pnpm run docs:build
+
+  public-launch-ci:
+    name: Public Launch Assets & Compose Config
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate launch assets
+        run: python3 scripts/check_public_launch.py
+      - name: Syntax check scripts
+        run: |
+          bash -n scripts/deploy_prod.sh scripts/backup_pg.sh infra/init-readonly-role.sh
+          python3 -m py_compile scripts/sync_docs.py scripts/check_public_launch.py scripts/smoke_test.py
+      - name: Validate docker compose production config
+        run: |
+          cp .env.production.example .env.production
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('.env.production')
+          values = {
+              'POSTGRES_PASSWORD': 'test-password-123',
+              'READONLY_DB_PASSWORD': 'test-readonly-123',
+              'GATEWAY_JWT_SECRET': '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+              'INTERNAL_API_TOKEN': '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+              'ADMIN_API_KEY': '0123456789abcdef0123456789abcdef',
+              'WIDGET_API_KEY': '0123456789abcdef0123456789abcdef',
+          }
+          lines = []
+          for line in path.read_text().splitlines():
+              key = line.split('=', 1)[0]
+              lines.append(f'{key}={values[key]}' if key in values else line)
+          path.write_text('\n'.join(lines) + '\n')
+          PY
+          docker compose --env-file .env.production \
+            -f docker-compose.yml -f docker-compose.prod.yml config >/dev/null
+          rm .env.production
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm -e KB_DOMAIN=kb.example.com \
+            -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile

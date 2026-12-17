@@ -104,6 +104,8 @@ class Settings(BaseSettings):
 
     # 公网嵌入式客服：服务端固定公开知识库，忽略前端传入的 kb_ids
     public_widget_kb_ids: str = ""
+    public_widget_kb_ids_zh: str = ""
+    public_widget_kb_ids_en: str = ""
     trust_proxy_headers: bool = True
     redis_url: str = "redis://127.0.0.1:6379/0"
     public_daily_quota_per_ip: int = 60
@@ -172,14 +174,25 @@ class Settings(BaseSettings):
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://127.0.0.1:3000"
 
-    def public_kb_ids(self) -> list[int]:
-        """解析公网挂件固定知识库 ID 列表。"""
+    def _parse_kb_ids(self, raw: str) -> list[int]:
         ids: list[int] = []
-        for raw in self.public_widget_kb_ids.split(","):
-            raw = raw.strip()
-            if raw.isdigit():
-                ids.append(int(raw))
+        for item in raw.split(","):
+            item = item.strip()
+            if item.isdigit():
+                ids.append(int(item))
         return ids
+
+    def public_kb_ids(self, language: str | None = None) -> list[int]:
+        """按语言优先返回公开知识库；未配置语言分库时回退到合并列表。"""
+        if language == "zh":
+            zh = self._parse_kb_ids(self.public_widget_kb_ids_zh)
+            if zh:
+                return zh
+        if language == "en":
+            en = self._parse_kb_ids(self.public_widget_kb_ids_en)
+            if en:
+                return en
+        return self._parse_kb_ids(self.public_widget_kb_ids)
 
     def validate_production(self) -> None:
         """生产环境启动门禁：关键密钥缺失或 CORS 过宽时直接拒绝启动。"""
