@@ -6,7 +6,7 @@
 
 | 目录 | 职责 |
 | :--- | :--- |
-| `skills/` | 一级平铺 Skills：9 个 `dev-*` 工作流命令 + 6 个领域能力包 + 所选技术栈 Flavor Skills |
+| `skills/` | 一级平铺 Skills：10 个 `dev-*` 工作流命令 + 6 个领域能力包 + 所选技术栈 Flavor Skills |
 | `agents/` | 独立上下文专业子代理（`diff-reviewer` / `code-researcher` / `test-writer` / `qa-verifier` 等） |
 | `project/` | 4 份项目事实源（`overview` / `conventions` / `testing-env` / `task-system`），接入后按实际重写 |
 | `memory/` | 跨会话复利记忆（进 git，避免踩坑丢失） |
