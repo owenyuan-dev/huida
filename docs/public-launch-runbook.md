@@ -48,7 +48,16 @@ PUBLIC_WIDGET_KB_IDS_EN=<en_id>
 
 ## 5. 站点接入
 
-- 文档站：把 `ai-template/docs/*.html` 中的 `REPLACE_WITH_WIDGET_KEY` 替换为 `WIDGET_API_KEY`，推送到 `main` 触发 Pages。
+- 文档站：填写 `ai-template/docs/assets/docs-assistant.config.js`：
+
+```js
+widgetSrc: 'https://kb.owenyuan.dev/widget/huida-chat-widget.js',
+globalName: 'HuidaAiWidget',
+apiBase: 'https://kb.owenyuan.dev/rag-api/api/v1',
+widgetKey: '<WIDGET_API_KEY>'
+```
+
+  提交后推送到 `main` 触发 Pages；未填写时文档站保持纯静态搜索。
 - 官网：按 `packages/widget/examples/nextjs/README.md` 配置 Vercel 环境变量并渲染 `<HuidaWidget />`。
 
 ## 6. 冒烟清单
