@@ -19,6 +19,7 @@ concurrency:
 
 jobs:
   build:
+    if: vars.ENABLE_PAGES == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
