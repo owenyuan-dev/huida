@@ -24,6 +24,7 @@ from huida.text2sql.executor import ReadonlyPostgresRunner, Text2SQLExecutor
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     settings = get_settings()
+    settings.validate_production()
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
     repo = DatabaseRepository(settings.database_url)

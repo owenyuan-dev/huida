@@ -20,6 +20,7 @@ class DocumentsMixin:
             conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS ocr_pages INT NOT NULL DEFAULT 0;")
             conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_path TEXT DEFAULT '';")
             conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS security_level SMALLINT NOT NULL DEFAULT 1;")
+            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_url TEXT DEFAULT '';")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_hash ON documents(kb_id, file_hash);")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_security ON documents(kb_id, security_level);")
             conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback SMALLINT NOT NULL DEFAULT 0;")
@@ -152,19 +153,22 @@ class DocumentsMixin:
         chunk_strategy: str,
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         level = max(1, min(3, int(security_level)))
         sql = """
         INSERT INTO documents (
-            kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, security_level, status
+            kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, security_level,
+            source_url, status
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, 'processing')
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'processing')
         RETURNING id, kb_id, filename, file_hash, page_count, parse_engine, chunk_strategy,
-                  security_level, storage_path, status, created_at
+                  security_level, storage_path, source_url, status, created_at
         """
         with self.pool.connection() as conn:
             row = conn.execute(
-                sql, (kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, level)
+                sql,
+                (kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, level, source_url),
             ).fetchone()
             conn.commit()
             return dict(row)
@@ -199,7 +203,8 @@ class DocumentsMixin:
     def get_document_status(self, doc_id: int) -> dict[str, Any] | None:
         sql = """
         SELECT d.id, d.kb_id, d.filename, d.page_count, d.processed_pages, d.ocr_pages,
-               d.parse_engine, d.chunk_strategy, d.security_level, d.status, d.error_message, d.created_at,
+               d.parse_engine, d.chunk_strategy, d.security_level, d.source_url, d.status,
+               d.error_message, d.created_at,
                COUNT(c.id) AS chunk_count
         FROM documents d
         LEFT JOIN child_chunks c ON c.doc_id = d.id
@@ -215,7 +220,8 @@ class DocumentsMixin:
         SELECT
             d.id, d.kb_id, d.filename, d.file_hash, d.page_count,
             d.processed_pages, d.ocr_pages,
-            d.parse_engine, d.chunk_strategy, d.security_level, d.status, d.error_message, d.created_at,
+            d.parse_engine, d.chunk_strategy, d.security_level, d.source_url, d.status,
+            d.error_message, d.created_at,
             COUNT(c.id) AS chunk_count
         FROM documents d
         LEFT JOIN child_chunks c ON c.doc_id = d.id
@@ -246,7 +252,7 @@ class DocumentsMixin:
 
     def find_document_by_hash(self, kb_id: int, file_hash: str) -> dict[str, Any] | None:
         sql = """
-        SELECT id, kb_id, filename, file_hash, page_count, status, created_at
+        SELECT id, kb_id, filename, file_hash, page_count, source_url, status, created_at
         FROM documents
         WHERE kb_id = %s AND file_hash = %s AND status = 'completed'
         ORDER BY id DESC
@@ -258,7 +264,7 @@ class DocumentsMixin:
 
     def find_document_by_filename(self, kb_id: int, filename: str) -> dict[str, Any] | None:
         sql = """
-        SELECT id, kb_id, filename, file_hash, page_count, parsed_markdown, status, created_at
+        SELECT id, kb_id, filename, file_hash, page_count, parsed_markdown, source_url, status, created_at
         FROM documents
         WHERE kb_id = %s AND filename = %s
         ORDER BY id DESC

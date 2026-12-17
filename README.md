@@ -136,6 +136,19 @@ flowchart LR
 
 ## 本地快速启动与私有化部署
 
+### 公网最小上线（kb.owenyuan.dev）
+
+```bash
+cp .env.production.example .env.production
+docker compose --env-file .env.production \
+  -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+```
+
+- `infra/Caddyfile` 自动签发 HTTPS，只暴露 80/443。
+- 生产环境强制校验 `ADMIN_API_KEY` / `WIDGET_API_KEY` / `INTERNAL_API_TOKEN` / `CORS_ORIGINS`。
+- `scripts/sync_docs.py` 将 ai-template 中英文文档同步为两个公开知识库，并提供可点击引用。
+- `scripts/backup_pg.sh` 提供每日数据库备份与 14 天保留。
+
 ### 1. 一键 Docker Compose 私有化双后端启动
 
 ```bash

@@ -102,6 +102,19 @@ class Settings(BaseSettings):
     widget_api_key: str = ""
     admin_api_key: str = ""
 
+    # 公网嵌入式客服：服务端固定公开知识库，忽略前端传入的 kb_ids
+    public_widget_kb_ids: str = ""
+    trust_proxy_headers: bool = True
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    public_daily_quota_per_ip: int = 60
+    public_daily_quota_global: int = 3000
+    contact_hourly_quota_per_ip: int = 5
+
+    # 联系表单 AI 分诊与 Telegram 通知
+    contact_notify_enabled: bool = False
+    telegram_bot_token: str = ""
+    telegram_chat_id: str = ""
+
     # 安全、上传与语义缓存治理参数
     max_upload_size_mb: int = 100
     semantic_cache_max_entries: int = 2000
@@ -158,6 +171,35 @@ class Settings(BaseSettings):
     langfuse_public_key: str = ""
     langfuse_secret_key: str = ""
     langfuse_host: str = "http://127.0.0.1:3000"
+
+    def public_kb_ids(self) -> list[int]:
+        """解析公网挂件固定知识库 ID 列表。"""
+        ids: list[int] = []
+        for raw in self.public_widget_kb_ids.split(","):
+            raw = raw.strip()
+            if raw.isdigit():
+                ids.append(int(raw))
+        return ids
+
+    def validate_production(self) -> None:
+        """生产环境启动门禁：关键密钥缺失或 CORS 过宽时直接拒绝启动。"""
+        if self.app_env != "production":
+            return
+        errors: list[str] = []
+        if len(self.admin_api_key.strip()) < 16:
+            errors.append("ADMIN_API_KEY 必须至少 16 字符")
+        if len(self.widget_api_key.strip()) < 16:
+            errors.append("WIDGET_API_KEY 必须至少 16 字符")
+        if len(self.internal_api_token.strip()) < 16:
+            errors.append("INTERNAL_API_TOKEN 必须至少 16 字符")
+        if not self.cors_origins.strip() or "*" in self.cors_origins:
+            errors.append("CORS_ORIGINS 必须是明确白名单，禁止使用 *")
+        if "huida_dev_only" in self.database_url or "readonly_dev_only" in self.readonly_database_url:
+            errors.append("数据库连接仍在使用开发默认密码")
+        if self.contact_notify_enabled and not (self.telegram_bot_token and self.telegram_chat_id):
+            errors.append("启用联系表单通知时必须配置 TELEGRAM_BOT_TOKEN 与 TELEGRAM_CHAT_ID")
+        if errors:
+            raise RuntimeError("生产配置校验失败: " + "；".join(errors))
 
     def resolve_provider(self, preferred: ProviderName, capability: str) -> ProviderName:
         """按已配置的 API Key / 内网地址解析实际可用 Provider，支持云端与内网 vLLM/Ollama 平滑切换。"""

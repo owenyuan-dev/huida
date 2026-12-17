@@ -6,6 +6,7 @@ import hashlib
 import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -28,6 +29,19 @@ from huida.api.helpers import (
 from huida.api.schemas import KnowledgeBaseCreate
 from huida.api.state import state
 from huida.config import get_settings
+
+
+def _validate_source_url(raw: str) -> str:
+    """只允许 http/https 来源链接，防止写入 javascript:/data: 等危险协议。"""
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    if len(value) > 500:
+        raise HTTPException(status_code=400, detail="source_url 长度不能超过 500 字符")
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="source_url 必须是合法的 http/https 链接")
+    return value
 
 
 def build_knowledge_router() -> APIRouter:
@@ -77,6 +91,7 @@ def build_knowledge_router() -> APIRouter:
         async_mode: Annotated[bool, Form()] = False,
         dedup_strategy: Annotated[Literal["skip", "replace", "allow"], Form()] = "skip",
         security_level: Annotated[int, Form(ge=1, le=3)] = 1,
+        source_url: Annotated[str, Form()] = "",
         x_admin_key: Annotated[str | None, Header()] = None,
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
@@ -85,6 +100,7 @@ def build_knowledge_router() -> APIRouter:
             raise HTTPException(status_code=400, detail="文件名不能为空")
 
         clean_name = _sanitize_filename(file.filename)
+        clean_source_url = _validate_source_url(source_url)
         suffix = Path(clean_name).suffix.lower()
         if suffix not in {".pdf", ".docx", ".xlsx", ".md", ".txt"}:
             raise HTTPException(status_code=400, detail="当前仅支持 PDF / DOCX / XLSX / Markdown / TXT 文件")
@@ -125,6 +141,7 @@ def build_knowledge_router() -> APIRouter:
                 chunk_strategy=chunk_strategy,
                 storage_path=str(save_path),
                 security_level=security_level,
+                source_url=clean_source_url,
             )
             doc_id = int(doc_record["id"])
             background_tasks.add_task(
@@ -158,6 +175,7 @@ def build_knowledge_router() -> APIRouter:
                 max_pages=max_pages,
                 storage_path=str(save_path),
                 security_level=security_level,
+                source_url=clean_source_url,
             )
             return result
         except Exception as exc:

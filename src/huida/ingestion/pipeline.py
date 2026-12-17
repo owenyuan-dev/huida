@@ -45,6 +45,7 @@ class IngestionPipeline:
         chunk_strategy: ChunkStrategy = "parent_child",
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         """异步入库第 1 步：秒级创建文档记录并返回 document_id，避免大 PDF 上传超时。"""
         display_name = filename or file_path.name
@@ -57,6 +58,7 @@ class IngestionPipeline:
             chunk_strategy=chunk_strategy,
             storage_path=storage_path,
             security_level=security_level,
+            source_url=source_url,
         )
 
     def process_document(
@@ -200,6 +202,7 @@ class IngestionPipeline:
         batch_size: int = 8,
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         """同步全流程入库接口。"""
         display_name = filename or file_path.name
@@ -211,6 +214,7 @@ class IngestionPipeline:
             chunk_strategy=chunk_strategy,
             storage_path=storage_path,
             security_level=security_level,
+            source_url=source_url,
         )
         return self.process_document(
             doc_id=int(doc_record["id"]),

@@ -25,6 +25,7 @@ class CandidateChunk:
     content: str
     contextual_prefix: str
     parent_content: str
+    source_url: str = ""
     dense_rank: int | None = None
     dense_score: float | None = None
     bm25_rank: int | None = None

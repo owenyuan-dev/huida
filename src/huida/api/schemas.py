@@ -84,3 +84,24 @@ class AgentResumeRequest(BaseModel):
     reviewer: str = Field(..., min_length=1, max_length=64)
     comment: str = Field(default="", max_length=500)
     approval_id: str | None = Field(default=None, max_length=64)
+
+
+class ContactTranscriptItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str = Field(..., max_length=2000)
+
+
+class ContactRequestIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    contact: str = Field(..., min_length=3, max_length=120)
+    message: str = Field(..., min_length=5, max_length=2000)
+    transcript: list[ContactTranscriptItem] = Field(default_factory=list, max_length=20)
+    page_url: str = Field(default="", max_length=500)
+    language: Literal["zh", "en"] = "zh"
+    source: Literal["widget", "site", "docs"] = "widget"
+    consent: bool = False
+    website: str = Field(default="", max_length=200)
+
+
+class ContactStatusUpdate(BaseModel):
+    status: Literal["new", "triaged", "in_progress", "replied", "closed"]

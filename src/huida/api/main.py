@@ -10,6 +10,7 @@ from huida.api.channels_router import build_channels_router
 from huida.api.lifespan import lifespan
 from huida.api.middleware import RequestContextMiddleware, build_error_envelope
 from huida.api.routers.chat import build_chat_router
+from huida.api.routers.contact import build_contact_router
 from huida.api.routers.knowledge import build_knowledge_router
 from huida.api.routers.ops import build_ops_router
 from huida.api.state import state
@@ -50,6 +51,7 @@ def create_app() -> FastAPI:
     app.include_router(build_ops_router())
     app.include_router(build_knowledge_router())
     app.include_router(build_chat_router())
+    app.include_router(build_contact_router())
     app.include_router(build_channels_router(lambda: state.cs_orchestrator))
     app.include_router(build_agent_router(lambda: state.agent))
     return app

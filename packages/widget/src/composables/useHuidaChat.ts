@@ -1,10 +1,12 @@
 import { onBeforeUnmount, reactive, ref } from 'vue';
 import { HuidaClient, type Citation } from '@huida/sdk';
+import { currentLang } from '../i18n';
 
 export interface WidgetSource {
   filename: string;
   pageNo?: number;
   similarity: number;
+  url?: string;
 }
 
 export interface WidgetMessage {
@@ -121,7 +123,8 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
             assistantMsg.sources = citations.map(c => ({
               filename: `${c.filename} (P.${c.page_no})`,
               pageNo: c.page_no,
-              similarity: typeof c.rerank_score === 'number' ? Math.max(0, Math.min(1, c.rerank_score)) : 0.85
+              similarity: typeof c.rerank_score === 'number' ? Math.max(0, Math.min(1, c.rerank_score)) : 0.85,
+              url: c.source_url
             }));
           },
           onDelta: delta => {
@@ -159,6 +162,39 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
     abortActive();
   });
 
+  const submitContact = async (payload: {
+    name: string;
+    contact: string;
+    message: string;
+    consent: boolean;
+    website?: string;
+  }) => {
+    const base = normalizeApiBase(options.getApiEndpoint());
+    const transcript = messages.value
+      .filter(item => item.content.trim())
+      .slice(-10)
+      .map(item => ({ role: item.role, content: item.content.slice(0, 2000) }));
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const widgetKey = options.getWidgetKey();
+    if (widgetKey) headers['X-Widget-Key'] = widgetKey;
+    const response = await fetch(`${base}/contact`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ...payload,
+        website: payload.website || '',
+        transcript,
+        page_url: typeof window !== 'undefined' ? window.location.href : '',
+        language: currentLang.value,
+        source: 'widget'
+      })
+    });
+    if (!response.ok) {
+      throw new Error(`contact_${response.status}`);
+    }
+    return response.json();
+  };
+
   return {
     messages,
     isLoading,
@@ -167,6 +203,7 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
     sendMessage,
     initSession,
     clearSession,
-    abortActive
+    abortActive,
+    submitContact
   };
 }

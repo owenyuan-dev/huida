@@ -1,0 +1,22 @@
+{
+	admin off
+}
+
+# 公网入口：kb.owenyuan.dev -> Nginx(web) -> Java/Python
+{$KB_DOMAIN:kb.owenyuan.dev} {
+	encode zstd gzip
+
+	reverse_proxy web:80 {
+		# SSE 长连接必须关闭代理缓冲
+		flush_interval -1
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+	}
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+}

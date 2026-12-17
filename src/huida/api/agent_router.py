@@ -14,8 +14,10 @@ from huida.agent.service import AgentService
 from huida.api.middleware import (
     is_admin_request,
     is_trusted_internal_request,
+    resolve_effective_kb_ids,
     resolve_max_security_level,
 )
+from huida.api.public_guard import enforce_public_quota
 from huida.api.schemas import AgentResumeRequest, AgentStreamRequest
 from huida.config import Settings, get_settings
 from huida.observability.logging import get_request_id
@@ -107,6 +109,8 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             authorization=authorization,
             settings=settings,
         )
+        if not (trusted_internal or trusted_admin):
+            enforce_public_quota(request, kind="chat")
         allowed_depts = resolve_allowed_departments(
             body_departments=body.allowed_departments,
             header_departments=x_allowed_departments,
@@ -124,6 +128,13 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             authorization=authorization,
         )
         effective_sec = max_sec if max_sec is not None else 1
+        effective_kb_ids = resolve_effective_kb_ids(
+            body.kb_ids,
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            x_internal_token=x_internal_token,
+            settings=settings,
+        )
         if trusted_internal and (x_user_id or "").strip():
             effective_user = (x_user_id or "").strip()
         elif trusted_admin:
@@ -140,7 +151,7 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
                     query=body.query,
                     allowed_departments=allowed_depts,
                     max_security_level=effective_sec,
-                    kb_ids=body.kb_ids,
+                    kb_ids=effective_kb_ids,
                     user_id=effective_user,
                     thread_id=body.thread_id,
                     request_id=request_id,

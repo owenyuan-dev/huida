@@ -37,7 +37,7 @@
 
       <div class="chat-footer" v-if="contactConfig.enabled">
         <div class="contact-text-wrapper">
-          <button class="contact-link-btn" type="button" @click="showContactTip = true">
+          <button class="contact-link-btn" type="button" @click="openContact">
             {{ contactConfig.label || t('contactHuman') }}
           </button>
         </div>
@@ -47,7 +47,10 @@
       <ContactModal
         :show="showContactTip"
         :config="contactConfig"
-        @close="showContactTip = false"
+        :status="contactStatus"
+        :error-message="contactErrorMessage"
+        @close="closeContact"
+        @submit="handleContactSubmit"
       />
     </div>
   </div>
@@ -76,9 +79,11 @@ const props = defineProps<{
   launcherStyle?: Record<string, string>;
   contactSupport?: {
     enabled?: boolean;
-    type?: 'text' | 'img';
+    type?: 'text' | 'img' | 'form';
     content?: string;
     label?: string;
+    title?: string;
+    hint?: string;
   };
 }>();
 
@@ -109,14 +114,18 @@ const contactConfig = computed(() => {
   if (!props.contactSupport) return defaults;
   return { ...defaults, ...props.contactSupport } as {
     enabled: boolean;
-    type: 'text' | 'img';
+    type: 'text' | 'img' | 'form';
     content: string;
     label: string;
+    title?: string;
+    hint?: string;
   };
 });
 
 const isOpen = ref(false);
 const showContactTip = ref(false);
+const contactStatus = ref<'idle' | 'submitting' | 'success' | 'error'>('idle');
+const contactErrorMessage = ref('');
 const inputMessage = ref('');
 const messagesListRef = ref<InstanceType<typeof ChatMessageList> | null>(null);
 
@@ -128,7 +137,8 @@ const {
   sendMessage,
   initSession,
   clearSession,
-  abortActive
+  abortActive,
+  submitContact
 } = useHuidaChat({
   getApiEndpoint: () => props.apiEndpoint,
   getWidgetKey: () => props.widgetKey,
@@ -151,6 +161,37 @@ const handleSend = () => {
   if (inputMessage.value.trim()) {
     sendMessage(inputMessage.value.trim());
     inputMessage.value = '';
+  }
+};
+
+const openContact = () => {
+  contactStatus.value = 'idle';
+  contactErrorMessage.value = '';
+  showContactTip.value = true;
+};
+
+const closeContact = () => {
+  showContactTip.value = false;
+  if (contactStatus.value === 'success') {
+    contactStatus.value = 'idle';
+  }
+};
+
+const handleContactSubmit = async (payload: {
+  name: string;
+  contact: string;
+  message: string;
+  consent: boolean;
+  website: string;
+}) => {
+  contactStatus.value = 'submitting';
+  contactErrorMessage.value = '';
+  try {
+    await submitContact(payload);
+    contactStatus.value = 'success';
+  } catch {
+    contactStatus.value = 'error';
+    contactErrorMessage.value = t('contactError');
   }
 };
 

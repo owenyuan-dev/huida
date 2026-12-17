@@ -16,7 +16,13 @@ from huida.api.helpers import (
 from huida.api.helpers import (
     verify_widget_key as _verify_widget_key,
 )
-from huida.api.middleware import resolve_max_security_level
+from huida.api.middleware import (
+    is_admin_request,
+    is_trusted_internal_request,
+    resolve_effective_kb_ids,
+    resolve_max_security_level,
+)
+from huida.api.public_guard import enforce_public_quota
 from huida.api.schemas import ChatRequest, DebugRetrieveRequest
 from huida.api.state import state
 from huida.config import get_settings
@@ -28,20 +34,37 @@ def build_chat_router() -> APIRouter:
     # ---------- 问答接口（同步 + SSE 流式）----------
     @router.post("/api/v1/chat")
     def chat_sync(
+        request: Request,
         body: ChatRequest,
         x_widget_key: Annotated[str | None, Header()] = None,
         x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
         x_allowed_departments: Annotated[str | None, Header()] = None,
         x_max_security_level: Annotated[str | None, Header()] = None,
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         _verify_widget_key(x_widget_key, x_admin_key)
+        settings = get_settings()
+        trusted_request = is_trusted_internal_request(x_internal_token, settings) or is_admin_request(
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            settings=settings,
+        )
+        if not trusted_request:
+            enforce_public_quota(request, kind="chat")
+        effective_kb_ids = resolve_effective_kb_ids(
+            body.kb_ids,
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            x_internal_token=x_internal_token,
+        )
         allowed_depts = resolve_allowed_departments(
             body_departments=None,
             header_departments=x_allowed_departments,
             internal_token=x_internal_token,
             settings=get_settings(),
             x_admin_key=x_admin_key,
+            authorization=authorization,
         )
         max_sec = resolve_max_security_level(
             body_level=body.max_security_level,
@@ -49,10 +72,11 @@ def build_chat_router() -> APIRouter:
             internal_token=x_internal_token,
             settings=get_settings(),
             x_admin_key=x_admin_key,
+            authorization=authorization,
         )
         return state.chat.answer(
             question=body.question,
-            kb_ids=body.kb_ids,
+            kb_ids=effective_kb_ids,
             retrieval_mode=body.retrieval_mode,
             use_rerank=body.use_rerank,
             use_parent_context=body.use_parent_context,
@@ -73,17 +97,33 @@ def build_chat_router() -> APIRouter:
         body: ChatRequest,
         x_widget_key: Annotated[str | None, Header()] = None,
         x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
         x_allowed_departments: Annotated[str | None, Header()] = None,
         x_max_security_level: Annotated[str | None, Header()] = None,
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> StreamingResponse:
         _verify_widget_key(x_widget_key, x_admin_key)
+        settings = get_settings()
+        trusted_request = is_trusted_internal_request(x_internal_token, settings) or is_admin_request(
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            settings=settings,
+        )
+        if not trusted_request:
+            enforce_public_quota(request, kind="chat")
+        effective_kb_ids = resolve_effective_kb_ids(
+            body.kb_ids,
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            x_internal_token=x_internal_token,
+        )
         allowed_depts = resolve_allowed_departments(
             body_departments=None,
             header_departments=x_allowed_departments,
             internal_token=x_internal_token,
             settings=get_settings(),
             x_admin_key=x_admin_key,
+            authorization=authorization,
         )
         max_sec = resolve_max_security_level(
             body_level=body.max_security_level,
@@ -91,10 +131,11 @@ def build_chat_router() -> APIRouter:
             internal_token=x_internal_token,
             settings=get_settings(),
             x_admin_key=x_admin_key,
+            authorization=authorization,
         )
         sync_gen = state.chat.stream_answer(
             question=body.question,
-            kb_ids=body.kb_ids,
+            kb_ids=effective_kb_ids,
             retrieval_mode=body.retrieval_mode,
             use_rerank=body.use_rerank,
             use_parent_context=body.use_parent_context,
@@ -148,10 +189,14 @@ def build_chat_router() -> APIRouter:
     def widget_config() -> dict[str, Any]:
         s = get_settings()
         kbs = state.repo.list_knowledge_bases()
+        pinned = s.public_kb_ids()
+        default_kb_ids = pinned or [int(k["id"]) for k in kbs[:1]]
         return {
             "title": s.widget_title,
             "welcome": s.widget_welcome,
-            "default_kb_ids": [int(k["id"]) for k in kbs[:1]],
+            "default_kb_ids": default_kb_ids,
+            "public_kb_ids": pinned,
+            "supports_contact_form": True,
             "suggested_questions": [
                 "智检通系统对服务器内存和数据库有什么要求？",
                 "运营角色和客服角色的权限有什么区别？",
