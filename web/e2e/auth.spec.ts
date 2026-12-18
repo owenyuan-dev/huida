@@ -1,13 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-async function login(page: Page, username: string, password: string): Promise<void> {
-  await page.goto('/');
-  await page.locator('main input').first().fill(username);
-  await page.locator('main input[type="password"]').fill(password);
-  await page.locator('main button').last().click();
-  await page.waitForURL((url) => !url.pathname.includes('/login'), { timeout: 20_000 });
-  await page.waitForTimeout(1_500);
-}
+import { expect, test } from '@playwright/test';
+import { login } from './login';
 
 test('admin sees the full role menu', async ({ page }) => {
   await login(page, 'admin', '123456');
