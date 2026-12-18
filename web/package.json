@@ -25,7 +25,9 @@
     "lint:stylelint": "stylelint --fix \"**/*.{vue,less,postcss,css,scss}\" --cache --cache-location node_modules/.cache/stylelint/",
     "lint:pretty": "pretty-quick --staged",
     "commit": "git-cz",
-    "prepare": "husky"
+    "prepare": "husky",
+    "test:unit": "node --test --experimental-strip-types src/lib/*.test.ts",
+    "test": "npm run test:unit"
   },
   "dependencies": {
     "@alova/mock": "^2.0.22",
