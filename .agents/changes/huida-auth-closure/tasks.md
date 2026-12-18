@@ -59,3 +59,12 @@
 - [x] Java `mvn -f gateway-java/pom.xml test` 通过
 - [x] 网关端到端：`/api/gateway/kbs` 200（admin，2 个 KB）
 - [x] 网关端到端：`/api/gateway/chat/stream` 200 且返回 status/citations SSE
+
+## H3 死代码清理
+
+- [x] 删除未引用 `Form/Modal/Upload/CountTo/Table`（约 3456 行）
+- [x] 删除 7 个未使用指令与 `plugins/directives.ts`
+- [x] 删除 `customComponents.ts` / `globalMethods.ts` 空壳
+- [x] 重新生成 `components.d.ts`，仅保留 Application/Lockscreen
+- [x] `vue-tsc --noEmit` 通过
+- [x] `pnpm run build` 通过（首屏 gzip 229.5KB）
