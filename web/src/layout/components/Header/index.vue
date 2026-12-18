@@ -97,16 +97,6 @@
           <span>{{ t('layout.header.fullscreen') }}</span>
         </n-tooltip>
       </div>
-      <!--切换语言-->
-      <div class="layout-header-trigger layout-header-trigger-min">
-        <n-dropdown trigger="hover" :options="localeOptions" @select="localeSelect">
-          <div class="layout-header-trigger layout-header-trigger-min">
-            <n-icon size="18">
-              <TranslationOutlined />
-            </n-icon>
-          </div>
-        </n-dropdown>
-      </div>
       <!-- 个人中心 -->
       <div class="layout-header-trigger layout-header-trigger-min">
         <n-dropdown trigger="hover" @select="avatarSelect" :options="avatarOptions">
@@ -146,17 +136,14 @@
   import { computed, defineComponent, onBeforeUnmount, reactive, ref, toRefs, unref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { useI18n } from 'vue-i18n';
-  import { TranslationOutlined } from '@vicons/antd';
   import { tr } from '@/locales';
-  import { LOCALE_OPTIONS, isLocaleType, type LocaleType } from '@/locales/types';
-  import { useLocaleStore } from '@/store/modules/locale';
   import components from './components';
   import ProjectSetting from './ProjectSetting.vue';
   import schoolboy from '@/assets/images/schoolboy.png'
 
   export default defineComponent({
     name: 'PageHeader',
-    components: { ...components, NDialogProvider, ProjectSetting, AsideMenu, TranslationOutlined },
+    components: { ...components, NDialogProvider, ProjectSetting, AsideMenu },
     props: {
       collapsed: {
         type: Boolean,
@@ -172,22 +159,7 @@
       const message = useMessage();
       const dialog = useDialog();
       const { t } = useI18n();
-      const localeStore = useLocaleStore();
       const { navMode, navTheme, headerSetting, menuSetting, crumbsSetting } = useProjectSetting();
-
-      // 语言切换下拉
-      const localeOptions = computed(() =>
-        LOCALE_OPTIONS.map((item) => ({
-          label: item.label,
-          key: item.value,
-          disabled: item.value === localeStore.locale,
-        }))
-      );
-
-      const localeSelect = (key: string) => {
-        if (!isLocaleType(key)) return;
-        localeStore.setLocale(key as LocaleType);
-      };
 
       const drawerSetting = ref();
 
@@ -360,8 +332,6 @@
         route,
         dropdownSelect,
         avatarOptions,
-        localeOptions,
-        localeSelect,
         getChangeStyle,
         avatarSelect,
         breadcrumbList,
