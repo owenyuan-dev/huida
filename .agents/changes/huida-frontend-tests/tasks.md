@@ -1,7 +1,7 @@
 # huida-frontend-tests — Tasks
 
-- [x] 新增 `src/lib/sse.test.ts`
-- [x] 新增 `src/lib/http.test.ts`
+- [x] 新增 `web/src/lib/sse.test.ts`
+- [x] 新增 `web/src/lib/http.test.ts`
 - [x] `web/package.json` 增加 `test:unit` / `test`
 - [x] `pnpm run test:unit` 通过
 - [x] `pnpm run typecheck` 通过
