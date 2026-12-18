@@ -4,6 +4,14 @@
  * 生产期通过 Nginx 反向代理 /rag-api -> backend:8000（或 Phase 2 Spring Boot 网关）
  */
 
+import {
+  getGatewayAuthHeader,
+  getStoredCredentialHeaders,
+  hasGatewaySession,
+  requestJsonAt,
+} from '@/lib/http';
+import { consumeSse } from '@/lib/sse';
+
 const RAG_BASE = '/rag-api/api/v1';
 const GATEWAY_BASE = '/gateway-api/api/gateway';
 
@@ -251,59 +259,6 @@ export interface ContactRequestItem {
   updated_at: string;
 }
 
-function getAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
-  try {
-    const adminKey = localStorage.getItem('huida_admin_key');
-    const widgetKey = localStorage.getItem('huida_widget_key');
-    if (adminKey) headers['X-Admin-Key'] = adminKey;
-    if (widgetKey) headers['X-Widget-Key'] = widgetKey;
-  } catch {
-    // ignore storage access errors
-  }
-  return headers;
-}
-
-function hasGatewaySession(): boolean {
-  try {
-    return Boolean(localStorage.getItem('huida_gateway_jwt'));
-  } catch {
-    return false;
-  }
-}
-
-function gatewayAuthHeaders(): Record<string, string> {
-  try {
-    const token = localStorage.getItem('huida_gateway_jwt');
-    return token ? { Authorization: `Bearer ${token}` } : {};
-  } catch {
-    return {};
-  }
-}
-
-async function requestJsonAt<T>(base: string, path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${base}${path}`, {
-    ...init,
-    headers: {
-      ...getAuthHeaders(),
-      ...gatewayAuthHeaders(),
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(init?.headers || {}),
-    },
-  });
-  if (!resp.ok) {
-    let detail = `${resp.status} ${resp.statusText}`;
-    try {
-      const errData = await resp.json();
-      if (errData?.detail) detail = String(errData.detail);
-    } catch {
-      // ignore parse error
-    }
-    throw new Error(detail);
-  }
-  return resp.json() as Promise<T>;
-}
-
 function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return requestJsonAt(RAG_BASE, path, init);
 }
@@ -516,7 +471,7 @@ export async function streamChat(
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      ...(useGateway ? gatewayAuthHeaders() : getAuthHeaders()),
+      ...(useGateway ? getGatewayAuthHeader() : getStoredCredentialHeaders()),
     },
     body: JSON.stringify(payload),
     signal,
@@ -533,31 +488,16 @@ export async function streamChat(
     throw new Error(`流式问答请求失败：${detail}`);
   }
 
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
   let streamError: string | null = null;
 
-  const dispatchBlock = (rawBlock: string) => {
-    const lines = rawBlock.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trim());
-      }
-    }
-    if (!dataLines.length) return;
-    const dataStr = dataLines.join('\n');
+  await consumeSse(resp, ({ event, data }) => {
     try {
-      const parsed = JSON.parse(dataStr);
-      if (eventName === 'status') callbacks.onStatus?.(parsed);
-      else if (eventName === 'citations') callbacks.onCitations?.(parsed);
-      else if (eventName === 'delta') callbacks.onDelta?.(parsed.content ?? '');
-      else if (eventName === 'done') callbacks.onDone?.(parsed);
-      else if (eventName === 'error') {
+      const parsed = JSON.parse(data);
+      if (event === 'status') callbacks.onStatus?.(parsed);
+      else if (event === 'citations') callbacks.onCitations?.(parsed);
+      else if (event === 'delta') callbacks.onDelta?.(parsed.content ?? '');
+      else if (event === 'done') callbacks.onDone?.(parsed);
+      else if (event === 'error') {
         const errMsg = String(parsed?.message || '流式生成发生异常');
         streamError = errMsg;
         callbacks.onError?.(errMsg);
@@ -565,26 +505,8 @@ export async function streamChat(
     } catch {
       // ignore malformed chunk
     }
-  };
+  });
 
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) {
-        if (block.trim()) dispatchBlock(block);
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      dispatchBlock(buffer);
-    }
-  } finally {
-    reader.releaseLock();
-  }
   if (streamError) {
     throw new Error(streamError);
   }
@@ -613,7 +535,7 @@ export async function updateContactRequest(
 }
 
 export async function downloadContactRequestsCsv(): Promise<void> {
-  const resp = await fetch(`${RAG_BASE}/contact/export.csv`, { headers: getAuthHeaders() });
+  const resp = await fetch(`${RAG_BASE}/contact/export.csv`, { headers: getStoredCredentialHeaders() });
   if (!resp.ok) {
     throw new Error(`${resp.status} ${resp.statusText}`);
   }
