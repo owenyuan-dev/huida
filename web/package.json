@@ -27,7 +27,9 @@
     "commit": "git-cz",
     "prepare": "husky",
     "test:unit": "node --test --experimental-strip-types src/lib/*.test.ts",
-    "test": "npm run test:unit"
+    "test": "npm run test:unit",
+    "test:e2e": "playwright test",
+    "test:e2e:docker": "docker run --rm --network host -v \"$PWD:/work\" -w /work mcr.microsoft.com/playwright:v1.66.0-noble npx playwright test"
   },
   "dependencies": {
     "@alova/mock": "^2.0.22",
@@ -54,6 +56,7 @@
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@faker-js/faker": "^10.6.0",
+    "@playwright/test": "1.66.0",
     "@types/fs-extra": "^11.0.4",
     "@types/lodash-es": "^4.17.12",
     "@types/markdown-it": "^14.2.0",
