@@ -49,7 +49,12 @@ def build_knowledge_router() -> APIRouter:
 
     # ---------- 知识库管理 ----------
     @router.get("/api/v1/kbs")
-    def list_kbs() -> dict[str, Any]:
+    def list_kbs(
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        # 知识库名称/描述属于管理信息；公开挂件使用服务端固定的 PUBLIC_WIDGET_KB_IDS，不依赖此接口。
+        _verify_admin_key(x_admin_key, authorization)
         return {"items": state.repo.list_knowledge_bases()}
 
     @router.post("/api/v1/kbs")

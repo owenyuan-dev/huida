@@ -1,0 +1,94 @@
+# ============================================================
+# Huida（慧答）极简 RAG 部署：pgvector + Python AI + Nginx
+# 去掉 ParadeDB、Redis、MCP、Java 网关；只保留知识库上传/检索/问答/挂件。
+# 适用：2C2G / 2C4G 验证、官网 AI 客服、只读知识库问答。
+# 注意：管理后台登录使用前端 mock；无 JWT/RBAC、审批台、Text2SQL、MCP。
+# 用法：cp .env.lite.example .env.lite && 填写密钥
+#       docker compose --env-file .env.lite -f docker-compose.rag-only.yml up -d --build
+#       生产可设 HUIDA_ENV_FILE=.env.prod 并指向生产环境文件
+# ============================================================
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-huida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-huida}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:-readonly_dev_only}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - max_connections=20
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - huida_lite_pg_data:/var/lib/postgresql/data
+      - ./src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./src/huida/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
+      - ./infra/init-readonly-role.sh:/docker-entrypoint-initdb.d/03-readonly-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-huida} -d ${POSTGRES_DB:-huida}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    shm_size: 96mb
+    mem_limit: 512m
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    env_file:
+      - path: ${HUIDA_ENV_FILE:-.env.lite}
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:-huida_dev_only}@postgres:5432/${POSTGRES_DB:-huida}
+      READONLY_DATABASE_URL: postgresql://readonly_analyst:${READONLY_DB_PASSWORD:-readonly_dev_only}@postgres:5432/${POSTGRES_DB:-huida}
+      # 无 Java 网关；保留一个本地不可达地址，Agent 业务工具快速失败但不影响启动
+      JAVA_BIZ_BASE_URL: "http://127.0.0.1:8090"
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      WIDGET_API_KEY: ${WIDGET_API_KEY:-}
+      REDIS_URL: ""
+      MCP_SERVER_URL: ""
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MALLOC_ARENA_MAX: "2"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./eval/results:/app/eval/results
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 1g
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    volumes:
+      - ./web/nginx.lite.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    mem_limit: 96m
+
+volumes:
+  huida_lite_pg_data:

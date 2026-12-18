@@ -12,7 +12,9 @@ target/
 .env
 .env.*
 !.env.example
+!.env.lite.example
 !.env.production.example
+!deploy/rag-only/.env.prod.example
 !web/.env.development
 !web/.env.production
 .claude/
@@ -20,3 +22,6 @@ target/
 .agents/metrics/ai-events.log
 data/*.pdf
 data/uploads/
+deploy/rag-only/data/
+deploy/rag-only/backups/
+deploy/rag-only/logs/
