@@ -1,7 +1,11 @@
+UPDATE orders
+SET previous_status = 'paid',
+    status = 'refund_pending'
+WHERE order_no = 'ORD-20261205-003';
+
 DELETE FROM approval_tasks
 WHERE action_type = 'refund_order'
-  AND target_ref = 'ORD-20261205-003'
-  AND status = 'pending';
+  AND target_ref = 'ORD-20261205-003';
 
 INSERT INTO approval_tasks (
   department_code,
