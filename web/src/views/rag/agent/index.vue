@@ -308,12 +308,17 @@
     <!-- 企业内网身份登录弹窗 -->
     <n-modal v-model:show="showAuthModal" preset="dialog" title="企业内网身份登录（Java 网关 JWT）">
       <n-form label-placement="top" class="mt-3">
-        <n-form-item v-if="isDev" label="快捷演示账号（仅开发环境）">
+        <n-form-item v-if="demoAccounts.length" label="快捷演示账号（仅开发环境）">
           <div class="flex flex-wrap gap-1.5">
-            <n-button size="tiny" secondary @click="fillAccount('admin', '123456')">管理员 (L3/*)</n-button>
-            <n-button size="tiny" secondary @click="fillAccount('ops_manager', '123456')">运营主管 (L2/ops)</n-button>
-            <n-button size="tiny" secondary @click="fillAccount('rd_user', '123456')">研发员工 (L2/rd)</n-button>
-            <n-button size="tiny" secondary @click="fillAccount('staff', '123456')">普通员工 (L1/public)</n-button>
+            <n-button
+              v-for="account in demoAccounts"
+              :key="account.username"
+              size="tiny"
+              secondary
+              @click="fillAccount(account.username, account.password)"
+            >
+              {{ account.label }}
+            </n-button>
           </div>
         </n-form-item>
         <n-form-item label="账号">
@@ -338,8 +343,8 @@
   import { useDialog, useMessage, type DataTableColumns } from 'naive-ui';
   import * as echarts from 'echarts';
   import { listKbs, type CitationItem, type KnowledgeBaseItem } from '@/api/rag';
+  import { useUserStore } from '@/store/modules/user';
   import {
-    clearGatewaySession,
     getStoredGatewayProfile,
     loginGateway,
     resolveApproval,
@@ -364,9 +369,18 @@
   }
 
   const isDev = import.meta.env.DEV;
+  const demoAccounts = isDev
+    ? [
+        { username: 'admin', password: '123456', label: '管理员 (L3/*)' },
+        { username: 'ops_manager', password: '123456', label: '运营主管 (L2/ops)' },
+        { username: 'rd_user', password: '123456', label: '研发员工 (L2/rd)' },
+        { username: 'staff', password: '123456', label: '普通员工 (L1/public)' },
+      ]
+    : [];
   const router = useRouter();
   const message = useMessage();
   const dialog = useDialog();
+  const userStore = useUserStore();
 
   const profile = ref<GatewayUserProfile | null>(getStoredGatewayProfile());
   const kbs = ref<KnowledgeBaseItem[]>([]);
@@ -576,10 +590,11 @@
     loggingIn.value = true;
     try {
       const res = await loginGateway(loginForm.username.trim(), loginForm.password);
+      userStore.applyGatewaySession(res.token, res.user);
       profile.value = res.user;
       showAuthModal.value = false;
-      resetThread();
       message.success(`已切换为 ${res.user.username}（${res.user.role}）`);
+      window.location.reload();
     } catch (err: unknown) {
       message.error(err instanceof Error ? err.message : '登录失败');
     } finally {
@@ -587,12 +602,9 @@
     }
   }
 
-  function handleLogout() {
-    clearGatewaySession();
-    profile.value = null;
-    showAuthModal.value = false;
-    resetThread();
-    message.info('已退出网关登录，切回开发直连模式');
+  async function handleLogout() {
+    await userStore.logout();
+    window.location.href = '/login';
   }
 
   async function handleSend() {

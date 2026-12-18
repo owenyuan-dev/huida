@@ -30,6 +30,7 @@
               ref="usernameRef"
               v-model:value="formInline.username"
               :placeholder="t('login.usernamePlaceholder')"
+              autocomplete="username"
               clearable
             >
               <template #prefix>
@@ -46,6 +47,7 @@
               type="password"
               show-password-on="click"
               :placeholder="t('login.passwordPlaceholder')"
+              autocomplete="current-password"
             >
               <template #prefix>
                 <n-icon size="18">
@@ -55,39 +57,10 @@
             </n-input>
           </n-form-item>
 
-          <div class="login-card__row">
-            <n-checkbox v-model:checked="rememberMe">{{ t('login.rememberMe') }}</n-checkbox>
-            <a class="login-card__link" href="javascript:">{{ t('login.forgotPassword') }}</a>
-          </div>
-
           <n-button type="primary" size="large" block :loading="loading" @click="handleSubmit">
             {{ t('login.submit') }}
           </n-button>
-
-          <div class="login-card__divider">
-            <span>{{ t('login.otherMethods') }}</span>
-          </div>
-
-          <div class="login-card__social">
-            <a
-              v-for="item in socialLogins"
-              :key="item.key"
-              class="login-card__social-btn"
-              href="javascript:"
-              :title="item.title"
-            >
-              <n-icon size="20">
-                <component :is="item.icon" />
-              </n-icon>
-            </a>
-          </div>
         </n-form>
-
-        <p class="login-card__footer">
-          {{ t('login.noAccount') }}<a class="login-card__link" href="javascript:">{{
-            t('login.register')
-          }}</a>
-        </p>
       </div>
     </main>
   </div>
@@ -99,13 +72,7 @@
   import { useI18n } from 'vue-i18n';
   import { useMessage, useThemeVars } from 'naive-ui';
   import type { FormInst, FormRules, InputInst } from 'naive-ui';
-  import {
-    LockClosedOutline,
-    LogoFacebook,
-    LogoGithub,
-    LogoWechat,
-    PersonOutline,
-  } from '@vicons/ionicons5';
+  import { LockClosedOutline, PersonOutline } from '@vicons/ionicons5';
   import { ResultEnum } from '@/enums/httpEnum';
   import { PageEnum } from '@/enums/pageEnum';
   import { websiteConfig } from '@/config/website.config';
@@ -125,12 +92,6 @@
     t('login.featurePractice'),
   ]);
 
-  const socialLogins = computed(() => [
-    { key: 'github', title: 'GitHub', icon: LogoGithub },
-    { key: 'wechat', title: t('login.wechat'), icon: LogoWechat },
-    { key: 'facebook', title: 'Facebook', icon: LogoFacebook },
-  ]);
-
   const themeVars = useThemeVars();
   const message = useMessage();
   const router = useRouter();
@@ -140,12 +101,11 @@
   const formRef = ref<FormInst | null>(null);
   const usernameRef = ref<InputInst | null>(null);
   const loading = ref(false);
-  const rememberMe = ref(true);
   const currentYear = new Date().getFullYear();
 
   const formInline = reactive<FormState>({
-    username: 'admin',
-    password: '123456',
+    username: '',
+    password: '',
   });
 
   const rules = computed<FormRules>(() => ({

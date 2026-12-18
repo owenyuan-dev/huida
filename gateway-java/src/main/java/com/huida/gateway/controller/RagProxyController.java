@@ -230,6 +230,11 @@ public class RagProxyController {
         }
         return ragWebClient.get()
                 .uri("/api/v1/kbs")
+                .headers(h -> {
+                    if (properties.getAdminApiKey() != null && !properties.getAdminApiKey().isBlank()) {
+                        h.set("X-Admin-Key", properties.getAdminApiKey());
+                    }
+                })
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
                 .map(resp -> {

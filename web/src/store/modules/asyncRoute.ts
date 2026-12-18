@@ -41,7 +41,8 @@ function filter<T = any>(
       .map((node: any) => ({ ...node }))
       .filter((node) => {
         node[children] = node[children] && listFilter(node[children]);
-        return func(node) || (node[children] && node[children].length);
+        const hasVisibleChildren = Array.isArray(node[children]) && node[children].length > 0;
+        return (func(node) && (!node[children] || hasVisibleChildren)) || hasVisibleChildren;
       });
   }
 

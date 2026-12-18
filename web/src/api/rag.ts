@@ -5,6 +5,7 @@
  */
 
 const RAG_BASE = '/rag-api/api/v1';
+const GATEWAY_BASE = '/gateway-api/api/gateway';
 
 export type RetrievalMode = 'dense' | 'bm25' | 'hybrid';
 export type ParseEngine = 'pymupdf' | 'vision_ocr' | 'smart_auto';
@@ -263,11 +264,29 @@ function getAuthHeaders(): Record<string, string> {
   return headers;
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${RAG_BASE}${path}`, {
+function hasGatewaySession(): boolean {
+  try {
+    return Boolean(localStorage.getItem('huida_gateway_jwt'));
+  } catch {
+    return false;
+  }
+}
+
+function gatewayAuthHeaders(): Record<string, string> {
+  try {
+    const token = localStorage.getItem('huida_gateway_jwt');
+    return token ? { Authorization: `Bearer ${token}` } : {};
+  } catch {
+    return {};
+  }
+}
+
+async function requestJsonAt<T>(base: string, path: string, init?: RequestInit): Promise<T> {
+  const resp = await fetch(`${base}${path}`, {
     ...init,
     headers: {
       ...getAuthHeaders(),
+      ...gatewayAuthHeaders(),
       ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
       ...(init?.headers || {}),
     },
@@ -285,12 +304,17 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return resp.json() as Promise<T>;
 }
 
+function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return requestJsonAt(RAG_BASE, path, init);
+}
+
 export function getHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/health');
 }
 
 export async function listKbs(): Promise<KnowledgeBaseItem[]> {
-  const res = await requestJson<{ items: KnowledgeBaseItem[] }>('/kbs');
+  const base = hasGatewaySession() ? GATEWAY_BASE : RAG_BASE;
+  const res = await requestJsonAt<{ items: KnowledgeBaseItem[] }>(base, '/kbs');
   return res.items;
 }
 
@@ -486,9 +510,14 @@ export async function streamChat(
   callbacks: StreamChatCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const resp = await fetch(`${RAG_BASE}/chat/stream`, {
+  const useGateway = hasGatewaySession();
+  const endpoint = useGateway ? `${GATEWAY_BASE}/chat/stream` : `${RAG_BASE}/chat/stream`;
+  const resp = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(useGateway ? gatewayAuthHeaders() : getAuthHeaders()),
+    },
     body: JSON.stringify(payload),
     signal,
   });

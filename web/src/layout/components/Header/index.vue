@@ -309,17 +309,6 @@
       // 图标列表
       const iconList = computed(() => [
         {
-          icon: 'SearchOutlined',
-          tips: t('layout.header.search'),
-        },
-        {
-          icon: 'GithubOutlined',
-          tips: t('layout.header.github'),
-          eventObject: {
-            click: () => window.open('https://github.com/jekip/naive-ui-admin'),
-          },
-        },
-        {
           icon: 'LockOutlined',
           tips: t('layout.header.lock'),
           eventObject: {
@@ -327,11 +316,13 @@
           },
         },
       ]);
+      const canManageSystem = computed(() =>
+        userStore.getPermissions.some((item) => item.value === 'system:credentials')
+      );
       const avatarOptions = computed(() => [
-        {
-          label: t('layout.header.personalSetting'),
-          key: 1,
-        },
+        ...(canManageSystem.value
+          ? [{ label: t('route.setting_system'), key: 1 }]
+          : []),
         {
           label: t('layout.header.logout'),
           key: 2,
@@ -342,7 +333,7 @@
       const avatarSelect = (key) => {
         switch (key) {
           case 1:
-            router.push({ name: 'Setting' });
+            router.push({ name: 'system_settings' });
             break;
           case 2:
             doLogout();

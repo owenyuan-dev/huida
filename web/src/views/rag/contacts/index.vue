@@ -1,9 +1,12 @@
 <template>
   <div class="space-y-4">
     <n-alert v-if="!hasAdminKey" type="warning" :bordered="false">
-      未检测到管理员密钥。请在浏览器控制台执行
-      <code>localStorage.setItem('huida_admin_key', '&lt;ADMIN_API_KEY&gt;')</code>
-      后刷新页面。
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>未检测到管理员密钥，管理接口将返回 401。</span>
+        <n-button size="tiny" type="primary" secondary @click="goSystemSettings">
+          前往系统设置
+        </n-button>
+      </div>
     </n-alert>
 
     <n-card title="公网联系表单与 AI 线索" size="small" :bordered="false">
@@ -104,7 +107,8 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, h, onMounted, ref } from 'vue';
+  import { computed, h, onActivated, onMounted, ref } from 'vue';
+  import { useRouter } from 'vue-router';
   import { NButton, NTag, useMessage, type DataTableColumns } from 'naive-ui';
   import {
     downloadContactRequestsCsv,
@@ -114,6 +118,7 @@
   } from '@/api/rag';
 
   const message = useMessage();
+  const router = useRouter();
   const loading = ref(false);
   const exporting = ref(false);
   const updating = ref(false);
@@ -124,13 +129,15 @@
   const active = ref<ContactRequestItem | null>(null);
   const activeStatus = ref<ContactRequestItem['status']>('new');
 
-  const hasAdminKey = computed(() => {
+  const hasAdminKey = ref(false);
+
+  function refreshCredentialState() {
     try {
-      return Boolean(localStorage.getItem('huida_admin_key'));
+      hasAdminKey.value = Boolean(localStorage.getItem('huida_admin_key'));
     } catch {
-      return false;
+      hasAdminKey.value = false;
     }
-  });
+  }
 
   const statusOptions = [
     { label: '全部状态', value: '' },
@@ -272,5 +279,17 @@
     }
   }
 
-  onMounted(loadData);
+  function goSystemSettings() {
+    router.push({ name: 'system_settings' });
+  }
+
+  onMounted(() => {
+    refreshCredentialState();
+    loadData();
+  });
+
+  onActivated(() => {
+    refreshCredentialState();
+    loadData();
+  });
 </script>

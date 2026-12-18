@@ -30,7 +30,7 @@ export function createRouterGuards(router: Router) {
       return;
     }
 
-    const token = storage.get(ACCESS_TOKEN);
+    const token = userStore.getToken || storage.get(ACCESS_TOKEN);
 
     if (!token) {
       // You can access without permissions. You need to set the routing meta.ignoreAuth to true
@@ -58,7 +58,22 @@ export function createRouterGuards(router: Router) {
       return;
     }
 
-    const userInfo = await userStore.getInfo();
+    let userInfo;
+    try {
+      userInfo = await userStore.getInfo();
+    } catch {
+      userStore.logout();
+      asyncRouteStore.setDynamicRouteAdded(false);
+      asyncRouteStore.setRouters([]);
+      asyncRouteStore.setMenus([]);
+      Loading && Loading.finish();
+      next({
+        path: LOGIN_PATH,
+        replace: true,
+        query: { redirect: to.fullPath },
+      });
+      return;
+    }
 
     const routes = await asyncRouteStore.generateRoutes(userInfo);
 
