@@ -19,6 +19,7 @@ REQUIRED_FILES = [
     "scripts/smoke_test.py",
     ".env.production.example",
     "docs/public-launch-runbook.md",
+    "docs/public-launch-runbook.zh-CN.md",
 ]
 
 REQUIRED_ENV = [

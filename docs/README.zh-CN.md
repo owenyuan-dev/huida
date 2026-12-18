@@ -1,0 +1,25 @@
+# 仓库文档索引
+
+> English: [README.md](./README.md)
+
+对外文档以文档站为主，默认英文：
+
+- **文档站（默认英文）**：https://owenyuan-dev.github.io/huida/
+- **文档站（中文）**：https://owenyuan-dev.github.io/huida/zh/
+
+## 文档语言状态
+
+| 文档 | 英文 | 中文 | 说明 |
+| :--- | :---: | :---: | :--- |
+| 文档站（`docs-site/`） | 默认 | `/zh/` | 架构、部署、集成、API、评测 |
+| [公网上线 Runbook](./public-launch-runbook.zh-CN.md) | [English](./public-launch-runbook.md) | ✅ | VPS、DNS、密钥、入库、冒烟、回滚 |
+| [全端嵌入与客服对接指南](./embedded-integration-guide.md) | — | ✅ | 挂件、uni-app、企微、抖音、电商 |
+| [技术选型与架构设计](./tech-stack-architecture.md) | — | ✅ | 设计论证与论文映射 |
+| [项目路线图](./PROJECT-ROADMAP.md) | — | ✅ | 阶段与里程碑 |
+| [笔记](./notes/) | — | ✅ | 演示脚本、SQL/EXPLAIN 调优 |
+
+## 语言约定
+
+- 对外文档站与根 `README.md` 默认英文。
+- 中文文档使用 `.zh-CN.md` 后缀或文档站 `/zh/` 路径。
+- 新增对外文档优先提供英文，再补中文版本。
