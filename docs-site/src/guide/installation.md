@@ -30,4 +30,4 @@ LOCAL_OPENAI_LLM_MODEL=qwen2.5:14b
 LOCAL_OPENAI_EMBEDDING_MODEL=bge-m3
 ```
 
-See the [Chinese Architecture & Security Whitepaper](/zh/guide/architecture) for detailed ACL and HITL design.
+Next: read the [Architecture & Security Whitepaper](./architecture), the [Container Deployment Guide](./deployment), or the [Public Launch Runbook](./public-launch).

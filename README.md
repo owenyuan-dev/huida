@@ -1,5 +1,7 @@
 # Huida（慧答）v2 — 单企业内网私有化 AI 知识库与业务副驾驶平台
 
+> English: [README.en.md](./README.en.md) · Docs: https://owenyuan-dev.github.io/huida/
+
 > **核心技术栈**：`Java 17/21 + Spring Boot 3.4 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
 
 **一句话定位**：面向中大型企业内网私有化部署的 **一企一实例 AI 业务副驾驶**——以 **Java WebFlux 独占业务写事务与权限治理、Python FastAPI 专注 Hybrid RAG / Safe Text2SQL / LangGraph HITL 编排** 的双后端解耦架构，支持开发期云端大模型与内网 **vLLM / Ollama (`local_openai`)** 零代码离线切换，并通过一行 `<script>` / `uni-app` 插件嵌入任意业务系统。

@@ -1,0 +1,49 @@
+# Huida v2
+
+> 简体中文: [README.md](./README.md) · Docs: https://owenyuan-dev.github.io/huida/
+
+Huida is a single-enterprise private AI knowledge base and business copilot platform. It combines a Java business-governance gateway with a Python AI engine, then exposes the result through a Vue admin console, a Shadow DOM embeddable widget, and an MCP bridge.
+
+## Why Huida
+
+- **Private by design**: one deployment per enterprise, no SaaS tenant model. Department RBAC and L1/L2/L3 document security levels are enforced as SQL pre-filters before retrieval.
+- **Dual-backend separation**: Spring Boot 3.4 WebFlux owns JWT/RBAC, rate limiting, audit, and business write transactions; FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
+- **Embeddable**: one-line Shadow DOM widget, uni-app component, and `huida-cli` batch ingestion.
+- **Air-gap ready**: switch to on-prem vLLM / Ollama through the `local_openai` provider without code changes.
+
+## Quickstart
+
+```bash
+cp .env.example .env
+# Configure model keys, or set LLM_PROVIDER=local_openai for on-prem inference
+docker compose up -d --build
+```
+
+Default endpoints:
+- Admin / copilot: `http://127.0.0.1:8088`
+- Java gateway health: `http://127.0.0.1:8090/api/gateway/health`
+- Python AI engine health: `http://127.0.0.1:8000/api/v1/health`
+
+## Documentation
+
+- [Quickstart (English)](https://owenyuan-dev.github.io/huida/guide/installation)
+- [Architecture & Security](https://owenyuan-dev.github.io/huida/guide/architecture)
+- [Container Deployment](https://owenyuan-dev.github.io/huida/guide/deployment)
+- [Public Launch Runbook](https://owenyuan-dev.github.io/huida/guide/public-launch)
+- [API Contract](https://owenyuan-dev.github.io/huida/api/spec)
+- [Evaluation & Audit](https://owenyuan-dev.github.io/huida/report/audit)
+- [简体中文文档](https://owenyuan-dev.github.io/huida/zh/)
+
+## Verification
+
+```bash
+uv run ruff check src tests eval mcp_server
+uv run pytest -q
+mvn -f gateway-java/pom.xml test
+pnpm -C web build
+pnpm -C packages/widget build
+```
+
+## License
+
+See [LICENSE](./LICENSE).

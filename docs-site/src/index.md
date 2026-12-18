@@ -10,7 +10,10 @@ hero:
       text: Quickstart
       link: /guide/installation
     - theme: alt
-      text: 简体中文文档
+      text: Public Launch
+      link: /guide/public-launch
+    - theme: alt
+      text: 简体中文
       link: /zh/
 
 features:

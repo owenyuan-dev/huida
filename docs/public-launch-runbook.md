@@ -1,5 +1,7 @@
 # 公网上线 Runbook（kb.owenyuan.dev）
 
+> English: [Public Launch Runbook (English)](./public-launch-runbook.en.md)
+
 ## 1. 前置条件
 
 - 境外 VPS：建议 4C8G 起，安装 Docker 24+ 与 Compose v2。

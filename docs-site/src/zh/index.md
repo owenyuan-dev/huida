@@ -13,6 +13,9 @@ hero:
       text: 一键私有化部署
       link: /zh/guide/deployment
     - theme: alt
+      text: 公网上线 Runbook
+      link: /zh/guide/public-launch
+    - theme: alt
       text: 30 题安全评测报告
       link: /zh/report/audit
 
