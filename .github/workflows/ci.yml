@@ -159,6 +159,12 @@ jobs:
         with:
           node-version: '22'
       - name: Start full stack
+        env:
+          # HU-30：CI 使用确定性 Stub 模型，真实解析/分块/向量化/检索路径零外部 Key 依赖
+          LLM_PROVIDER: stub
+          EMBEDDING_PROVIDER: stub
+          RERANK_PROVIDER: stub
+          JUDGE_PROVIDER: stub
         run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
       - name: Dump stack diagnostics
         if: failure()
@@ -178,6 +184,11 @@ jobs:
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Run deterministic Stub RAG E2E
+        run: |
+          docker cp scripts/stub_rag_e2e.py huida-api:/tmp/stub_rag_e2e.py
+          docker compose exec -T api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
+
       - name: Install web deps and Chromium
         working-directory: web
         run: |
@@ -196,6 +207,17 @@ jobs:
           e2e/knowledge.spec.ts
           e2e/leads.spec.ts
           e2e/eval.spec.ts
+      - name: HITL initiator polling E2E (approve + reject)
+        run: |
+          docker cp scripts/hitl_initiator_e2e.py huida-api:/tmp/hitl_initiator_e2e.py
+          docker exec -i huida-pg psql -U huida -d huida <<'SQL'
+          DELETE FROM approval_tasks WHERE target_ref IN ('ORD-20261208-005', 'ORD-20261207-004');
+          UPDATE orders SET previous_status='', refund_reason='', status='shipped' WHERE order_no='ORD-20261208-005';
+          UPDATE orders SET previous_status='', refund_reason='', status='completed' WHERE order_no='ORD-20261207-004';
+          SQL
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261208-005 --decision approved
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261207-004 --decision rejected
+
       - name: Upload failure diagnostics
         if: always()
         uses: actions/upload-artifact@v4

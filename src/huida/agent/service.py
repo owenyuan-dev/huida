@@ -8,6 +8,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing
+from datetime import UTC, datetime
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -374,6 +375,51 @@ class AgentService:
                     "token_stream": emitted_token,
                 },
             )
+
+    async def get_thread_status(self, *, thread_id: str, user_id: str = "") -> dict[str, Any]:
+        """查询会话线程状态：供发起人轮询审批终态与最终恢复答复，严格校验线程归属。"""
+        tid = (thread_id or "").strip()
+        if not tid:
+            return {"ok": False, "status": "not_found", "thread_id": tid, "message": "thread_id 不能为空"}
+
+        config: dict[str, Any] = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+        snapshot = await self._graph.aget_state(config)
+        values = getattr(snapshot, "values", None) or {}
+        owner = str(values.get("user_id") or "").strip()
+        if not owner or (user_id and owner != user_id):
+            return {
+                "ok": False,
+                "status": "forbidden",
+                "thread_id": tid,
+                "user_id": owner,
+                "message": "无权访问其他用户的会话线程",
+            }
+        if not values:
+            return {"ok": False, "status": "not_found", "thread_id": tid, "message": "会话线程不存在"}
+
+        pending = _extract_interrupt_payload(snapshot)
+        final_answer = str(values.get("final_answer") or "")
+        if pending is not None:
+            status = "awaiting_approval"
+        elif final_answer:
+            status = "completed"
+        else:
+            status = "running"
+
+        return {
+            "ok": True,
+            "thread_id": tid,
+            "status": status,
+            "user_id": owner,
+            "intent": values.get("intent", ""),
+            "approval_id": str(pending.get("approval_id")) if pending and pending.get("approval_id") else None,
+            "pending_action": pending,
+            "approval_decision": values.get("approval_decision"),
+            "approval_reviewer": values.get("approval_reviewer", ""),
+            "approval_comment": values.get("approval_comment", ""),
+            "final_answer": final_answer,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
 
     async def resume_approval(
         self,

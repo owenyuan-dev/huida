@@ -86,6 +86,16 @@ public class PythonAiClient {
                 });
     }
 
+    /** 查询指定 Agent 线程的审批终态与最终恢复答复（内部签名接口）。 */
+    public Mono<Map<String, Object>> getAgentThread(String threadId, JwtService.UserPrincipal user) {
+        return ragWebClient.get()
+                .uri("/internal/v1/agent/threads/{threadId}", threadId)
+                .headers(h -> h.set("X-User-Id", user.username()))
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .timeout(RESUME_TIMEOUT);
+    }
+
     /** 零缓冲非阻塞透传 Python LangGraph Agent SSE 流。 */
     public Flux<DataBuffer> streamAgent(
             Map<String, Object> payload,

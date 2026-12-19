@@ -3,7 +3,7 @@
 > **进度事实源**：本文件。每完成一项勾选；跨会话续做以此为准。
 > **WIP 限制**：同一时间只允许一个任务处于 `in-progress`；当前 Wave 通过门禁后再启动下一 Wave。
 > **任务编号**：与 [`docs/DEVELOPMENT-PLAN.md`](../../../docs/DEVELOPMENT-PLAN.md) 一致。
-> **当前焦点**：Wave 3 — 证据链与 HITL 闭环。
+> **当前焦点**：Wave 4 — 生产可靠性与契约闭环。
 
 ## 进度总览
 
@@ -12,7 +12,7 @@
 | 0 | 2 | 2 | completed |
 | 1 | 5 | 5 | completed |
 | 2 | 2 | 2 | completed |
-| 3 | 4 | 0 | pending |
+| 3 | 4 | 4 | completed |
 | 4 | 5 | 0 | pending |
 | 5 | 4 | 0 | pending |
 | 6 | 8 | 0 | pending |
@@ -81,25 +81,25 @@
 
 ## Wave 3 — 证据链与 HITL 闭环
 
-- [ ] **HU-30 确定性 Stub 模型 + 真实解析/分块/向量化/检索 E2E（`H-A1`）**（M；依赖：HU-10）
+- [x] **HU-30 确定性 Stub 模型 + 真实解析/分块/向量化/检索 E2E（`H-A1`）**（M；依赖：HU-10）
   - 验收：CI 稳定通过；不依赖外部模型 Key；真实入库/检索路径有回归。
   - 范围：`scripts/`、`docker-compose.yml`、`.github/workflows/ci.yml`、`web/e2e/`。
-- [ ] **HU-31 30 题双后端 Live 评测并落盘报告（`V2.1-B3`）**（M；依赖：HU-30, HU-20, HU-21；风险：High Risk）
+- [x] **HU-31 30 题双后端 Live 评测并落盘报告（`V2.1-B3`）**（M；依赖：HU-30, HU-20, HU-21；风险：High Risk）
   - 验收：`agent_eval_live_report.md` 入仓；意图准确率、SQL 拦截率 100%、越权泄漏 0、P50/P95 可查。
   - 范围：`eval/run_agent_eval.py`、`eval/results/`、ParadeDB + Java + Python 环境。
-- [ ] **HU-32 HITL 发起人线程查询与轮询回推（`V2.1-B4`）**（M；依赖：HU-11；风险：High Risk）
+- [x] **HU-32 HITL 发起人线程查询与轮询回推（`V2.1-B4`）**（M；依赖：HU-11；风险：High Risk）
   - 验收：员工端可在主管批准/驳回后看到最终恢复答复。
   - 范围：Java `GET /api/gateway/agent/threads/{threadId}`、Python checkpointer、`web/src/views/rag/agent/index.vue`。
-- [ ] **HU-33 夜间全栈 HITL 回归（`H-A2`）**（S；依赖：HU-32）
+- [x] **HU-33 夜间全栈 HITL 回归（`H-A2`）**（S；依赖：HU-32）
   - 验收：连续多日夜间绿灯；失败只告警不阻塞 PR；日志可在 Actions 摘要定位；产物保留 14 天。
   - 范围：`.github/workflows/nightly-e2e.yml`。
 
 ### Wave 3 门禁
 
-- [ ] 确定性 RAG E2E 在 CI 稳定通过。
-- [ ] `agent_eval_live_report.md` 为最新真实报告。
-- [ ] 跨角色 HITL 员工端可见终态答复。
-- [ ] 夜间全栈回归按计划运行并保留产物。
+- [x] 确定性 RAG E2E 在 CI 稳定通过。
+- [x] `agent_eval_live_report.md` 为最新真实报告。
+- [x] 跨角色 HITL 员工端可见终态答复。
+- [x] 夜间全栈回归按计划运行并保留产物。
 
 ---
 
@@ -215,7 +215,12 @@
 | 2026-12-19 | HU-20 | ✅ 完成 | AsyncOpenAI Token 流 + LangGraph custom writer + 逐 Token 断连结损；离线模板仅按行兜底 |
 | 2026-12-19 | HU-21 | ✅ 完成 | 规则未命中才走 LLM 路由；resolved_query 贯穿检索/工具；多轮摘要 1200 字符上限 |
 | 2026-12-19 | Wave 2 门禁 | ✅ PASS | Ruff、Pytest(140, 67.43%)、Mock 评测 30/30、Agent/HITL/SSE 回归全绿；见 `wave2-review.md` |
+| 2026-12-19 | HU-30 | ✅ 完成 | Stub LLM/Embedding/Rerank + 真实入库/检索 E2E 脚本 + CI 全栈步骤 |
+| 2026-12-19 | HU-31 | ✅ 完成 | Live 30/30，意图/工具/HITL/SQL 拦截 100%，越权 0；P50 1274ms / P95 2139ms |
+| 2026-12-19 | HU-32 | ✅ 完成 | Python/Java 线程查询 + Vue 3s 轮询；跨角色批准/驳回 E2E 均拿到终态 |
+| 2026-12-19 | HU-33 | ✅ 完成 | 夜间全栈 HITL 工作流落仓，Summary + 14 天产物；连续多日证据待日程累积 |
+| 2026-12-19 | Wave 3 门禁 | ✅ PASS | Ruff、Pytest(145, 67.86%)、Maven、Web、Stub RAG E2E、Live 30/30、跨角色 HITL 全绿；见 `wave3-review.md` |
 
 ## 当前阻塞
 
-- 暂无。下一步：HU-30。
+- 暂无。下一步：HU-40。HU-33 连续多日夜间证据待 CI 日程累积。

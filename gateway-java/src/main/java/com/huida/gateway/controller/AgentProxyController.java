@@ -49,6 +49,19 @@ public class AgentProxyController {
         this.rateLimiter = rateLimiter;
     }
 
+    @GetMapping("/threads/{threadId}")
+    public Mono<Map<String, Object>> getAgentThread(
+            @PathVariable String threadId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+    ) {
+        JwtService.UserPrincipal user = requireUser(authHeader);
+        String prefix = "u:" + user.username() + ":";
+        if (threadId == null || !threadId.startsWith(prefix)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权访问其他用户的会话线程");
+        }
+        return pythonAiClient.getAgentThread(threadId, user);
+    }
+
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<DataBuffer> streamAgent(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,

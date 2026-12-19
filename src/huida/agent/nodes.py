@@ -370,6 +370,10 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
                 ),
             }
 
+        # 检索拒答时禁止 LLM 复述问题，避免把越权关键词原样回显造成“看似泄漏”
+        if deps.retrieval_engine is not None and state.get("rag_refused") and not state.get("tool_result") and not state.get("generated_sql"):
+            return _finish(_default_synthesize_answer(state))
+
         # 审批恢复/驳回场景由确定性状态文案兜底，禁止 LLM 改写审批结论
         if not state.get("approval_decision"):
             if deps.synthesize_stream_fn is not None:

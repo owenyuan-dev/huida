@@ -12,6 +12,7 @@ from openai import AsyncOpenAI, OpenAI
 
 from huida.config import ProviderName, Settings
 from huida.providers.retry import is_retryable, retry_on_transient
+from huida.providers.stub import stub_chat_answer, stub_stream_tokens
 
 logger = logging.getLogger(__name__)
 
@@ -27,12 +28,21 @@ class LLMProvider:
         for_judge: bool = False,
     ) -> None:
         self.settings = settings
-        self.provider = provider
+        capability = "judge" if for_judge else "llm"
+        self.provider = settings.resolve_provider(
+            provider or (settings.judge_provider if for_judge else settings.llm_provider),
+            capability,
+        )
         api_key, base_url, model = settings.get_llm_config(provider, for_judge=for_judge)
         self.model = model
         self.base_url = base_url
         self._api_key = api_key or "missing-key"
-        self._client = OpenAI(api_key=self._api_key, base_url=base_url, timeout=120.0)
+        self._stub = self.provider == "stub"
+        self._client = (
+            None
+            if self._stub
+            else OpenAI(api_key=self._api_key, base_url=base_url, timeout=120.0)
+        )
         self._async_client: AsyncOpenAI | None = None
 
     def chat(
@@ -41,6 +51,8 @@ class LLMProvider:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> str:
+        if self._stub:
+            return stub_chat_answer(messages)
         resp = retry_on_transient(
             lambda: self._client.chat.completions.create(
                 model=self.model,
@@ -71,6 +83,9 @@ class LLMProvider:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> Iterator[str]:
+        if self._stub:
+            yield from stub_stream_tokens(stub_chat_answer(messages))
+            return
         stream = retry_on_transient(
             lambda: self._client.chat.completions.create(
                 model=self.model,
@@ -105,6 +120,10 @@ class LLMProvider:
         max_tokens: int = 4096,
     ) -> AsyncIterator[str]:
         """真正的异步 Token 级流式生成：不占用事件循环线程，逐 token yield。"""
+        if self._stub:
+            for token in stub_stream_tokens(stub_chat_answer(messages)):
+                yield token
+            return
         client = self._get_async_client()
         last_exc: Exception | None = None
         stream = None
