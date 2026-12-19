@@ -159,7 +159,12 @@ jobs:
         with:
           node-version: '22'
       - name: Start full stack
-        run: docker compose up -d --build paradedb redis api gateway web
+        run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
+      - name: Dump stack diagnostics
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=200
       - name: Wait for web health
         run: |
           for _ in $(seq 1 60); do
