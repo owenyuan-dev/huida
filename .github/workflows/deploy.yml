@@ -20,7 +20,7 @@ jobs:
     if: vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: docker/setup-buildx-action@v3
 
@@ -61,7 +61,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Sync compose files
         uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
