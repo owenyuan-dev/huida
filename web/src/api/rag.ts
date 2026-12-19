@@ -14,6 +14,7 @@ import { consumeSse } from '@/lib/sse';
 
 const RAG_BASE = '/rag-api/api/v1';
 const GATEWAY_BASE = '/gateway-api/api/gateway';
+const ADMIN_GATEWAY_BASE = '/gateway-api/api/gateway/admin';
 
 export type RetrievalMode = 'dense' | 'bm25' | 'hybrid';
 export type ParseEngine = 'pymupdf' | 'vision_ocr' | 'smart_auto';
@@ -263,6 +264,11 @@ function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   return requestJsonAt(RAG_BASE, path, init);
 }
 
+function adminRequestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = hasGatewaySession() ? ADMIN_GATEWAY_BASE : RAG_BASE;
+  return requestJsonAt(base, path, init);
+}
+
 export function getHealth(): Promise<HealthResponse> {
   return requestJson<HealthResponse>('/health');
 }
@@ -278,7 +284,7 @@ export async function createKb(payload: {
   description?: string;
   department_code?: string;
 }): Promise<KnowledgeBaseItem> {
-  const res = await requestJson<{ item: KnowledgeBaseItem }>('/kbs', {
+  const res = await adminRequestJson<{ item: KnowledgeBaseItem }>('/kbs', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -287,7 +293,7 @@ export async function createKb(payload: {
 
 export async function listDocuments(kbId?: number): Promise<DocumentItem[]> {
   const query = kbId ? `?kb_id=${kbId}` : '';
-  const res = await requestJson<{ items: DocumentItem[] }>(`/documents${query}`);
+  const res = await adminRequestJson<{ items: DocumentItem[] }>(`/documents${query}`);
   return res.items;
 }
 
@@ -314,24 +320,24 @@ export async function uploadDocument(params: {
   if (params.max_pages && params.max_pages > 0) {
     form.append('max_pages', String(params.max_pages));
   }
-  return requestJson<Record<string, any>>('/documents/upload', {
+  return adminRequestJson<Record<string, any>>('/documents/upload', {
     method: 'POST',
     body: form,
   });
 }
 
 export function getDocumentChunks(docId: number): Promise<DocumentChunksResponse> {
-  return requestJson<DocumentChunksResponse>(`/documents/${docId}/chunks`);
+  return adminRequestJson<DocumentChunksResponse>(`/documents/${docId}/chunks`);
 }
 
 export function deleteDocument(docId: number): Promise<{ deleted: boolean; doc_id: number }> {
-  return requestJson<{ deleted: boolean; doc_id: number }>(`/documents/${docId}`, {
+  return adminRequestJson<{ deleted: boolean; doc_id: number }>(`/documents/${docId}`, {
     method: 'DELETE',
   });
 }
 
 export function debugRetrieve(payload: DebugRetrieveRequest): Promise<DebugRetrieveResponse> {
-  return requestJson<DebugRetrieveResponse>('/debug/retrieve', {
+  return adminRequestJson<DebugRetrieveResponse>('/debug/retrieve', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -377,23 +383,25 @@ export interface EvalSummaryResponse {
 }
 
 export async function listQaLogs(limit = 50): Promise<QALogItem[]> {
-  const res = await requestJson<{ items: QALogItem[] }>(`/logs?limit=${limit}`);
+  const res = await adminRequestJson<{ items: QALogItem[] }>(`/logs?limit=${limit}`);
   return res.items;
 }
 
 export function getEvalSummary(): Promise<EvalSummaryResponse> {
-  return requestJson<EvalSummaryResponse>('/eval/summary');
+  return adminRequestJson<EvalSummaryResponse>('/eval/summary');
 }
 
 export function submitQaFeedback(logId: number, rating: -1 | 0 | 1, note = ''): Promise<{ updated: boolean }> {
-  return requestJson<{ updated: boolean }>(`/logs/${logId}/feedback`, {
+  const path = `/logs/${logId}/feedback`;
+  const init = {
     method: 'POST',
     body: JSON.stringify({ rating, note }),
-  });
+  } satisfies RequestInit;
+  return hasGatewaySession() ? adminRequestJson(path, init) : requestJson(path, init);
 }
 
 export function getOptimizationOverview(limit = 500): Promise<OptimizationOverviewResponse> {
-  return requestJson<OptimizationOverviewResponse>(`/optimization/overview?limit=${limit}`);
+  return adminRequestJson<OptimizationOverviewResponse>(`/optimization/overview?limit=${limit}`);
 }
 
 export function draftFaqAnswer(payload: {
@@ -401,7 +409,7 @@ export function draftFaqAnswer(payload: {
   kb_ids?: number[];
   feedback_note?: string;
 }): Promise<{ question: string; draft_answer: string }> {
-  return requestJson<{ question: string; draft_answer: string }>('/optimization/draft-faq', {
+  return adminRequestJson<{ question: string; draft_answer: string }>('/optimization/draft-faq', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -413,14 +421,14 @@ export function learnFaqEntry(payload: {
   standard_answer: string;
   log_ids: number[];
 }): Promise<Record<string, any>> {
-  return requestJson<Record<string, any>>('/optimization/learn-faq', {
+  return adminRequestJson<Record<string, any>>('/optimization/learn-faq', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function ignoreKnowledgeGap(logIds: number[]): Promise<{ ignored: number }> {
-  return requestJson<{ ignored: number }>('/optimization/ignore-gap', {
+  return adminRequestJson<{ ignored: number }>('/optimization/ignore-gap', {
     method: 'POST',
     body: JSON.stringify({ log_ids: logIds }),
   });
@@ -428,7 +436,7 @@ export function ignoreKnowledgeGap(logIds: number[]): Promise<{ ignored: number 
 
 export function clearSemanticCache(kbId?: number): Promise<{ cleared: number; kb_id: number | null }> {
   const q = kbId ? `?kb_id=${kbId}` : '';
-  return requestJson<{ cleared: number; kb_id: number | null }>(`/cache/clear${q}`, {
+  return adminRequestJson<{ cleared: number; kb_id: number | null }>(`/cache/clear${q}`, {
     method: 'POST',
   });
 }
@@ -535,7 +543,10 @@ export async function updateContactRequest(
 }
 
 export async function downloadContactRequestsCsv(): Promise<void> {
-  const resp = await fetch(`${RAG_BASE}/contact/export.csv`, { headers: getStoredCredentialHeaders() });
+  const useGateway = hasGatewaySession();
+  const base = useGateway ? ADMIN_GATEWAY_BASE : RAG_BASE;
+  const headers = useGateway ? getGatewayAuthHeader() : getStoredCredentialHeaders();
+  const resp = await fetch(`${base}/contact/export.csv`, { headers });
   if (!resp.ok) {
     throw new Error(`${resp.status} ${resp.statusText}`);
   }

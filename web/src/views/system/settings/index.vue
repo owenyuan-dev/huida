@@ -19,10 +19,10 @@
     </n-card>
 
     <n-alert type="warning" :bordered="false">
-      管理密钥用于直连 FastAPI 管理接口，仅保存在当前浏览器，请定期轮换。后续版本将由 Java 网关代理并统一改为 JWT 授权。
+      管理请求默认由 Java 网关 BFF 使用 JWT 转发，浏览器不再需要 Admin Key。以下凭证仅作为无网关会话时的应急直连，请定期轮换。
     </n-alert>
 
-    <n-card title="直连引擎凭证" size="small" :bordered="false">
+    <n-card title="应急直连凭证（可选）" size="small" :bordered="false">
       <n-form label-placement="top">
         <n-form-item label="Admin API Key">
           <n-input
