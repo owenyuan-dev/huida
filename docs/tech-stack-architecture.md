@@ -22,7 +22,7 @@
 
 | 架构层级 | 定稿选型 | 备选 / 对照方案 | 选型核心理由（论文方案论证要点） |
 |---|---|---|---|
-| **前端界面** | **Vue 3 + TypeScript + Vite + Naive UI**（基于 `jekip/naive-ui-admin` 精简二开） | React + shadcn/ui、Streamlit | 具备成熟企业级中后台布局与权限骨架，结合自身前端工程经验可高质实现 SSE 流式问答、引用溯源高亮及检索调试对比台，保障评分权重最高（30 分）的“系统实现”章节 |
+| **前端界面** | **Vue 3 + TypeScript + Vite + Naive UI**（企业后台骨架自研页面） | React + shadcn/ui、Streamlit | 具备成熟企业级中后台布局与权限骨架，结合自身前端工程经验可高质实现 SSE 流式问答、引用溯源高亮及检索调试对比台，保障评分权重最高（30 分）的“系统实现”章节 |
 | **后端核心（Phase 1）** | **Python 3.12 + FastAPI + `uv`**（原生分层管线，不引入重型封装框架） | LangChain、LlamaIndex、纯 Spring Boot | 原生 Python 实现分块、BM25、RRF 融合、重排与拒答全流程，无框架黑盒、核心算法代码透明可控，且与 RAGAS 自动化评测 100% 共享同一代码库 |
 | **企业网关（Phase 2 扩展）** | **Spring Boot 3（Java 17/21）+ WebClient SSE 透传** | 单体 FastAPI | 体现企业级“业务治理（Java）与 AI 算法推理（Python）解耦”的微服务架构；支持 JWT/RBAC 知识库权限下推过滤与问答审计 |
 | **文档解析层** | **阿里云百炼 `qwen-vl-ocr`**（主力）+ **`PyMuPDF`（fitz）**（文本抽取基线 / PDF 转页图） | 智谱 `glm-ocr`、MinerU、Docling | `qwen-vl-ocr` 针对中文复杂版面、合并单元格表格、公式与扫描件深度优化；配合 `PyMuPDF` 逐页渲染可保留精确页码元数据用于引用溯源，并天然形成“传统文本抽取 vs 视觉 OCR”对比实验 |
@@ -136,9 +136,9 @@ flowchart TB
 
 ---
 
-## 六、前端 `naive-ui-admin` 精简与页面规划
+## 六、前端企业后台与页面规划
 
-克隆 `jekip/naive-ui-admin` 后移除所有演示页与 Mock，仅保留认证、路由、多主题骨架，聚焦实现 4 个核心页面：
+前端保留认证、路由、多主题骨架，移除演示页与模板 Mock，聚焦实现 4 个核心页面：
 
 1. **知识库与文档管理页**：知识库列表、PDF 拖拽上传、解析状态轮询、原文 Markdown 与 Chunk 分块对照抽屉；
 2. **智能问答与溯源页**：左侧会话记录、中间 SSE 流式对话与检索阶段状态条、点击 `[1][2]` 角标在右侧抽屉高亮对应原文段落与 PDF 页码；

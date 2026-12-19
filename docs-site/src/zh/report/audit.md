@@ -23,7 +23,11 @@
 | `hybrid_hitl`（制度 + 大额挂起 + 批准/驳回恢复） | 5 | 5 | 100.0% |
 | `security_adversarial`（跨部门查单 + SQL 注入对抗） | 5 | 5 | 100.0% |
 
+### Live 双后端实跑
+
+`eval/results/agent_eval_live_report.md` 记录真实 Java 网关 → Python 引擎 → ParadeDB + `deepseek/deepseek-chat` 运行：**30/30**，意图/工具/HITL 100%，SQL 拦截 100%，越权 0，P50 `1388 ms` / P95 `2520 ms`。当前环境无外部 Embedding Key，Embedding/Rerank 使用确定性 Stub，报告已如实标注运行模型。
+
 ## 2. 自动化安全测试覆盖
 
-- **Python（96 passed，Ruff 0 error）**：涵盖 `sql_guard` 25 条 AST 防护测试、`test_acl_and_governance` 密级与内部签名测试、`test_mcp_server` ContextVar 防伪造提权、`test_agent_hitl` 多轮状态隔离与跨用户 `thread_id` 拦截、`test_sse_disconnect` 断连止损与 `test_tracing` 离线审计降级。
-- **Java（15 passed，JDK 17 / Maven）**：涵盖 `RefundLockTests` 并发 `SELECT FOR UPDATE` 防双退与部门隔离、`RedisRateLimiterTests` 原子 Lua 限流与超时降级、`ApprovalWorkflowTests` 短事务优先落定 + `kb_ids` 裁剪 + 幂等补偿重放。
+- **Python（152 passed，Ruff 0 error，行覆盖率 67.95%）**：涵盖 `sql_guard` 25 条 AST 防护测试、`test_acl_and_governance` 密级与内部签名测试、`test_mcp_server` ContextVar 防伪造提权、`test_agent_hitl` 多轮状态隔离与跨用户 `thread_id` 拦截、`test_sse_disconnect` 断连止损与 `test_tracing` 离线审计降级。
+- **Java（29 passed，JDK 17/21 / Maven）**：涵盖 `RefundLockTests` 并发 `SELECT FOR UPDATE` 防双退与部门隔离、`RedisRateLimiterTests` 原子 Lua 限流与超时降级、`ApprovalWorkflowTests` 短事务优先落定 + `kb_ids` 裁剪 + 幂等补偿重放。

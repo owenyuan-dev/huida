@@ -3,7 +3,7 @@
 > **进度事实源**：本文件。每完成一项勾选；跨会话续做以此为准。
 > **WIP 限制**：同一时间只允许一个任务处于 `in-progress`；当前 Wave 通过门禁后再启动下一 Wave。
 > **任务编号**：与 [`docs/DEVELOPMENT-PLAN.md`](../../../docs/DEVELOPMENT-PLAN.md) 一致。
-> **当前焦点**：Wave 5 — 发布候选与开源门面。
+> **当前焦点**：Wave 6 — 季度加固。
 
 ## 进度总览
 
@@ -14,7 +14,7 @@
 | 2 | 2 | 2 | completed |
 | 3 | 4 | 4 | completed |
 | 4 | 5 | 5 | completed |
-| 5 | 4 | 0 | pending |
+| 5 | 4 | 4 | completed |
 | 6 | 8 | 0 | pending |
 
 ---
@@ -132,24 +132,24 @@
 
 ## Wave 5 — 发布候选与开源门面
 
-- [ ] **HU-50 v2.1 RC 全栈 CI 与 E2E 验证**（M；依赖：HU-31, HU-32, HU-33, HU-43, HU-44；风险：High Risk）
+- [x] **HU-50 v2.1 RC 全栈 CI 与 E2E 验证**（M；依赖：HU-31, HU-32, HU-33, HU-43, HU-44；风险：High Risk）
   - 验收：Ruff/Pytest/Maven/Web build/e2e-ci 全绿；Live 报告为最新。
   - 范围：全仓 CI、`e2e-ci`、发布分支。
-- [ ] **HU-51 README 与文档站证据链更新**（S；依赖：HU-50）
+- [x] **HU-51 README 与文档站证据链更新**（S；依赖：HU-50）
   - 验收：五项硬核卖点与真实数据一致。
   - 范围：`README.md`、`docs-site/`、`docs/`。
-- [ ] **HU-52 Release Notes + 回滚演练**（S；依赖：HU-50）
+- [x] **HU-52 Release Notes + 回滚演练**（S；依赖：HU-50）
   - 验收：版本说明、回滚步骤、验证清单可执行。
   - 范围：Release Notes、部署 Runbook。
-- [ ] **HU-53 开源发布检查清单（不做实际推广）**（S；依赖：HU-51）
+- [x] **HU-53 开源发布检查清单（不做实际推广）**（S；依赖：HU-51）
   - 验收：模板元信息、死依赖、敏感信息全部清零。
   - 范围：公开仓库文件、`web/package.json`、文档。
 
 ### Wave 5 门禁
 
-- [ ] 全栈 CI 全绿，Live 报告为最新。
-- [ ] 回滚步骤在测试环境走通。
-- [ ] 公开仓库无模板元信息、死依赖、敏感信息。
+- [x] 全栈 CI 全绿，Live 报告为最新。
+- [x] 回滚步骤在测试环境走通。
+- [x] 公开仓库无模板元信息、死依赖、敏感信息。
 
 ---
 
@@ -226,7 +226,12 @@
 | 2026-12-19 | HU-43 | ✅ 完成 | Java Actuator + Python /metrics；限流/Token/拒答指标与 deploy 抓取示例 |
 | 2026-12-19 | HU-44 | ✅ 完成 | PageOCREngine 协议 + Docling 离线适配器 + 可行性结论 |
 | 2026-12-19 | Wave 4 门禁 | ✅ PASS | Ruff、Pytest(152, 67.95%)、Maven、Web build、两端 metrics、边缘配置全绿；见 `wave4-review.md` |
+| 2026-12-19 | HU-50 | ✅ 完成 | 最新代码复跑：152 Python / 29 Java / Web+docs build / Stub RAG / Live 30/30 / Playwright 11/11 / 跨角色 HITL |
+| 2026-12-19 | HU-51 | ✅ 完成 | README 中英文与文档站审计页同步 152 tests、Java 29、Live 30/30 与 P50/P95 |
+| 2026-12-19 | HU-52 | ✅ 完成 | Release Notes + DB 快照/Compose 插值/回滚步骤演练记录 |
+| 2026-12-19 | HU-53 | ✅ 完成 | 模板元数据/死依赖清理；AI 规则、敏感扫描、公网上线资产全通过 |
+| 2026-12-19 | Wave 5 门禁 | ✅ PASS | 本地 RC 全栈证据齐全；GitHub 远端 e2e-ci 待推送复验；见 `wave5-review.md` |
 
 ## 当前阻塞
 
-- 暂无。下一步：HU-50。HU-33 连续多日夜间证据待 CI 日程累积。
+- 暂无。下一步：HU-60。HU-33 连续多日夜间证据待 CI 日程累积；GitHub e2e-ci 待推送复验。

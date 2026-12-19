@@ -18,6 +18,8 @@ The public documentation site is the primary entry point and defaults to English
 | [Project roadmap](./PROJECT-ROADMAP.md) | — | ✅ | Delivery phases and milestones |
 | [Open-source benchmark & v2.1 roadmap](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | [zh-CN](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | OSS comparison, P0/P1 code audit, and v2.1 slices |
 | [v2.1 delivery & development plan](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 task order, dependencies, acceptance gates, and quarterly hardening |
+| [v2.1 release notes](./RELEASE-NOTES-v2.1.0.md) | — | ✅ | Release highlights, upgrade notes, verification evidence, rollback |
+| [Open-source release checklist](./OPEN-SOURCE-RELEASE-CHECKLIST.md) | — | ✅ | Template metadata, dead dependencies, sensitive scan results |
 | [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning |
 
 ## Language policy

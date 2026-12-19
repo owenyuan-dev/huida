@@ -37,6 +37,13 @@ Default endpoints:
 
 ## Verification
 
+Latest verified evidence (2026-12-19):
+
+- Python: **152 passed**, 67.95% line coverage; Ruff clean.
+- Java: **29 passed** across JDK 17/21, including Prometheus endpoint and rate-limit metrics.
+- Live Agent Eval: **30/30**, intent/tool/HITL/SQL-block **100%**, ACL leaks **0**, P50 `1388 ms` / P95 `2520 ms` (`eval/results/agent_eval_live_report.md`).
+- Full-stack browser E2E: **11/11 passed** (auth, Admin BFF, approvals, reject compensation, knowledge, leads, eval).
+
 ```bash
 uv run ruff check src tests eval mcp_server
 uv run pytest -q

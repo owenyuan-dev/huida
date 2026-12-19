@@ -18,6 +18,8 @@
 | [项目路线图](./PROJECT-ROADMAP.md) | — | ✅ | 阶段与里程碑 |
 | [开源对标与 v2.1 标杆路线图](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | [English](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | 开源架构对比、P0/P1 源码审计与 v2.1 切片规划 |
 | [v2.1 交付与开发计划](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 P0/P1 任务顺序、依赖、验收门禁与季度加固 |
+| [v2.1 Release Notes](./RELEASE-NOTES-v2.1.0.md) | — | ✅ | 版本说明、升级注意、验证证据与回滚步骤 |
+| [开源发布检查清单](./OPEN-SOURCE-RELEASE-CHECKLIST.md) | — | ✅ | 模板元信息、死依赖与敏感信息检查结果 |
 | [笔记](./notes/) | — | ✅ | 演示脚本、SQL/EXPLAIN 调优 |
 
 ## 语言约定

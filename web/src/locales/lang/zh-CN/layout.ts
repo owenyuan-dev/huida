@@ -61,9 +61,9 @@ export default {
     alertText: '该功能主要实时预览各种布局效果，更多完整配置在 projectSetting.ts 中设置',
   },
   footer: {
-    officialWebsite: '官网',
-    community: '社区',
-    communication: '交流',
-    copyright: 'naive-ui-admin · Made by Ah jung',
+    project: '项目主页',
+    docs: '文档',
+    feedback: '问题反馈',
+    copyright: 'Huida 慧答 · 企业 AI 副驾驶',
   },
 };
