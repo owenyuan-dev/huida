@@ -2,7 +2,7 @@
 
 ```text
 huida/
-├── gateway-java/                # Spring Boot 4.0 WebFlux business-governance core (:8090)
+├── gateway-java/                # Spring Boot 4.2 WebFlux business-governance core (:8090)
 │   ├── src/main/java/com/huida/gateway/
 │   │   ├── biz/                 # BizRepository + RefundService (SELECT FOR UPDATE)
 │   │   ├── controller/          # Auth / RagProxy / AgentProxy / Approval / InternalBiz

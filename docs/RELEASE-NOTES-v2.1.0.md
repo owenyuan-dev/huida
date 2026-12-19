@@ -24,7 +24,7 @@
    - Redis 配额全异步；文档解析重启自愈 + 一键重试。
    - 两端 Prometheus 指标与最小抓取/阈值文档。
    - OpenAPI 类型消费、模板元数据/死依赖清理、挂件推荐问题配置化。
-   - Spring Boot 升级 4.0.6，并覆盖 Jackson/Netty/Spring/PostgreSQL/Micrometer 到安全修复版本；Web 升级 vue-i18n/lodash。
+   - Spring Boot 升级 4.2.0；保留 jjwt 的 Jackson 2 BOM 覆盖；Web 升级 vue-i18n/lodash。
    - 离线 OCR `PageOCREngine` 扩展点与 Docling Sidecar 结论。
 
 ## 2. 验证结果

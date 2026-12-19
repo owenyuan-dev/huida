@@ -2,7 +2,7 @@
 
 > English: [README.md](./README.md) · Docs: https://owenyuan-dev.github.io/huida/
 
-> **核心技术栈**：`Java 17/21 + Spring Boot 4.0 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
+> **核心技术栈**：`Java 17/21 + Spring Boot 4.2 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
 
 **一句话定位**：面向中大型企业内网私有化部署的 **一企一实例 AI 业务副驾驶**——以 **Java WebFlux 独占业务写事务与权限治理、Python FastAPI 专注 Hybrid RAG / Safe Text2SQL / LangGraph HITL 编排** 的双后端解耦架构，支持开发期云端大模型与内网 **vLLM / Ollama (`local_openai`)** 零代码离线切换，并通过一行 `<script>` / `uni-app` 插件嵌入任意业务系统。
 
@@ -42,7 +42,7 @@ flowchart LR
   end
 
   subgraph Core["双后端职责物理隔离（X-Internal-Token 零信任验签）"]
-    JAVA["gateway-java/ (:8090)<br/>Spring Boot 4.0 WebFlux<br/>JWT/RBAC + Reactive Lua 限流<br/>业务表唯一写源 + FOR UPDATE 悲观锁"]
+    JAVA["gateway-java/ (:8090)<br/>Spring Boot 4.2 WebFlux<br/>JWT/RBAC + Reactive Lua 限流<br/>业务表唯一写源 + FOR UPDATE 悲观锁"]
     PY["src/huida/ (:8000)<br/>Python 3.12 + FastAPI<br/>Hybrid RAG (密级 ACL 前置过滤)<br/>Safe Text2SQL + LangGraph HITL"]
     MCP["mcp_server/ (:8020)<br/>异步 FastMCP<br/>仅经 httpx 调 Java /internal/v1/*"]
   end
@@ -131,7 +131,7 @@ flowchart LR
 
 | 路径 | 端口 | 技术栈与职责 |
 | :--- | :---: | :--- |
-| `gateway-java/` | `8090` | Java 17/21 + Spring Boot 4.0 WebFlux：RBAC/JWT、Reactive Lua 限流、退款悲观锁、审批编排、零缓冲 SSE 透传 |
+| `gateway-java/` | `8090` | Java 17/21 + Spring Boot 4.2 WebFlux：RBAC/JWT、Reactive Lua 限流、退款悲观锁、审批编排、零缓冲 SSE 透传 |
 | `src/huida/` | `8000` | Python 3.12 (`uv`) + FastAPI：Hybrid RAG + 密级 ACL、Safe Text2SQL、LangGraph HITL、`local_openai` 私有化路由 |
 | `mcp_server/` | `8020` | 独立异步 FastMCP（Streamable HTTP）：经 `httpx` 桥接 Java `/internal/v1/*` |
 | `web/` | `8088` | Vue 3.5 + Naive UI 管理后台、文档密级管理、Agent 副驾驶与人工审批工作台 |
