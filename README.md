@@ -47,7 +47,7 @@ Latest verified evidence (2026-12-19):
 
 - Python: **153 passed**, 67.66% line coverage; Ruff clean.
 - Java: **29 passed** across JDK 17/21, including Prometheus endpoint and rate-limit metrics.
-- Live Agent Eval: **30/30**, intent/tool/HITL/SQL-block **100%**, ACL leaks **0**, P50 `1388 ms` / P95 `2520 ms` (`eval/results/agent_eval_live_report.md`).
+- Live Agent Eval: **30/30**, intent/tool/HITL/SQL-block **100%**, ACL leaks **0**, P50 `3296 ms` / P95 `12887 ms`; LLM `deepseek-v4.1-flash`, Embedding `qwen3.7-text-embedding`, Rerank `qwen3.7-text-rerank` (`eval/results/agent_eval_live_report.md`).
 - Full-stack browser E2E: **14/14 passed** (auth, Admin BFF, approvals, reject compensation, knowledge, leads, eval, axe accessibility).
 
 ```bash

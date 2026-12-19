@@ -42,6 +42,11 @@ class Settings(BaseSettings):
     internal_api_token: str = ""
     refund_hitl_threshold_yuan: float = 200.0
 
+    # 显式 LLM 覆盖：用于 LLM 与 Embedding/Rerank 使用不同厂商或不同 Key 的场景
+    llm_api_key: str = ""
+    llm_base_url: str = ""
+    llm_model: str = ""
+
     # 多云最优默认路由：
     # - 生成层走火山方舟 Agent Plan（deepseek-v4.1-flash，订阅套餐零额外按量费）
     # - 检索三大件（Embedding / Rerank / OCR）走阿里云百炼（免费 100 万额度 + SOTA 精度）
@@ -286,6 +291,8 @@ class Settings(BaseSettings):
         """返回 (api_key, base_url, model_name)。"""
         target = provider or (self.judge_provider if for_judge else self.llm_provider)
         p = self.resolve_provider(target, "judge" if for_judge else "llm")
+        if p != "stub" and self.llm_api_key.strip() and self.llm_base_url.strip() and self.llm_model.strip():
+            return self.llm_api_key.strip(), self.llm_base_url.strip(), self.llm_model.strip()
         if p == "stub":
             return "", "", "stub-llm"
         if p == "local_openai":
