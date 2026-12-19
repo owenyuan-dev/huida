@@ -15,7 +15,7 @@ TABLE products (
     department_code VARCHAR(64) NOT NULL REFERENCES departments(code),
     sku_code VARCHAR(32) UNIQUE NOT NULL,
     name VARCHAR(120) NOT NULL,
-    category VARCHAR(64) NOT NULL,      -- 实际取值: 软件订阅 / 智能硬件 / 专业服务 / 研发备件 / 核心元件 / 财务套件 / 售后维保
+    category VARCHAR(64) NOT NULL,      -- 实际取值: 软件订阅 / 智能硬件 / 专业服务 / 研发备件 / 核心元件 / 财务套件 / 售后维保；研发硬件备件包含“研发备件”和“核心元件”
     price NUMERIC(12, 2) NOT NULL,
     stock INT NOT NULL,
     is_restricted BOOLEAN NOT NULL

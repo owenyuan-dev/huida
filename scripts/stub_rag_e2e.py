@@ -179,7 +179,7 @@ def _retrieve(
     return resp.json()
 
 
-def run(base_url: str, admin_key: str) -> dict[str, Any]:
+def run(base_url: str, admin_key: str, *, require_stub: bool = True) -> dict[str, Any]:
     base_url = base_url.rstrip("/")
     headers = _headers(admin_key)
     summary: dict[str, Any] = {"health": {}, "documents": [], "retrieval": [], "acl": []}
@@ -187,7 +187,7 @@ def run(base_url: str, admin_key: str) -> dict[str, Any]:
         health = _wait_health(client, base_url)
         summary["health"] = health.get("providers", {})
         embedding_model = ((health.get("providers") or {}).get("embedding") or {}).get("model")
-        if embedding_model != "stub-hash-embedding":
+        if require_stub and embedding_model != "stub-hash-embedding":
             _fail(f"E2E 需要 EMBEDDING_PROVIDER=stub，当前 model={embedding_model}")
 
         kb_ids: dict[str, int] = {}
@@ -265,9 +265,10 @@ def main() -> None:
         help="Python AI 引擎地址",
     )
     parser.add_argument("--admin-key", default=os.getenv("ADMIN_API_KEY", ""), help="管理端 X-Admin-Key")
+    parser.add_argument("--allow-real-embedding", action="store_true", help="允许真实 Embedding/Rerank 模型")
     args = parser.parse_args()
 
-    summary = run(args.base_url, args.admin_key)
+    summary = run(args.base_url, args.admin_key, require_stub=not args.allow_real_embedding)
     print("[OK] Stub RAG E2E passed")
     for item in summary["retrieval"]:
         print(f"  - {item['filename']}: top_score={item['top_score']} candidates={item['candidates']}")

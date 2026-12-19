@@ -121,9 +121,9 @@ flowchart LR
 | 模式 | 覆盖场景 | 意图/工具准确率 | SQL 攻击拦截率 | 跨部门/越密级泄漏 | HITL 准确率 | 报告位置 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **`mock`（CI 门禁）** | 6 `rag_acl` + 8 `analytics_sql` + 6 `ops_mcp` + 5 `hybrid_hitl` + 5 `security_adversarial` | **100.0%** | **100.0%** | **0** | **100.0%** | [agent_eval_report.md](./eval/results/agent_eval_report.md) |
-| **`live`（真双后端）** | 直连 Java `:8090` → Python `:8000` → ParadeDB + 真实 DeepSeek LLM | **100.0%** | **100.0%** | **0** | **100.0%** | [agent_eval_live_report.md](./eval/results/agent_eval_live_report.md) |
+| **`live`（真双后端）** | 直连 Java `:8090` → Python `:8000` → ParadeDB + 真实 LLM/Embedding/Rerank | **100.0%** | **100.0%** | **0** | **100.0%** | [agent_eval_live_report.md](./eval/results/agent_eval_live_report.md) |
 
-> Live 实测上下文：真实 ParadeDB + Java 退款/审批事务 + Python LangGraph + 真实 `deepseek/deepseek-chat`；Embedding/Rerank 在无外部 Key 环境使用确定性 Stub，并在报告中如实标注。P50 `1388 ms` / P95 `2520 ms`。
+> Live 实测上下文：真实 ParadeDB + Java 退款/审批事务 + Python LangGraph；LLM `deepseek-v4.1-flash`，Embedding `qwen3.7-text-embedding`，Rerank `qwen3.7-text-rerank`。P50 `3296 ms` / P95 `12887 ms`。
 
 ---
 

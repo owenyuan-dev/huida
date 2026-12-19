@@ -56,7 +56,7 @@
 
 ## 4. 已知边界
 
-- 本次 Live 报告使用真实 DeepSeek LLM，但当前环境无外部 Embedding Key，Embedding/Rerank 使用确定性 Stub；报告已如实标注。
+- 本次 Live 报告使用真实 `deepseek-v4.1-flash` + `qwen3.7-text-embedding` + `qwen3.7-text-rerank`，30/30 通过，P50 3296ms / P95 12887ms。
 - HU-33 夜间工作流已落仓，连续多日绿灯需由 CI 日程累积。
 - Docling 未打入主镜像，离线客户按 Sidecar 接入。
 

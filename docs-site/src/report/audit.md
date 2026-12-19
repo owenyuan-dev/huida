@@ -25,7 +25,7 @@ The benchmark covers five private-deployment scenarios (6 policy RAG + security-
 
 ### Live dual-backend run
 
-`eval/results/agent_eval_live_report.md` records a real Java gateway → Python engine → ParadeDB run with `deepseek/deepseek-chat`: **30/30**, intent/tool/HITL 100%, SQL blocking 100%, ACL leaks 0, P50 `1388 ms` / P95 `2520 ms`. Embedding/rerank used deterministic stubs because no external embedding key was available; the report records the runtime explicitly.
+`eval/results/agent_eval_live_report.md` records a real Java gateway → Python engine → ParadeDB run with `deepseek-v4.1-flash` + `qwen3.7-text-embedding` + `qwen3.7-text-rerank`: **30/30**, intent/tool/HITL 100%, SQL blocking 100%, ACL leaks 0, P50 `3296 ms` / P95 `12887 ms`.
 
 ## 2. Automated security coverage
 

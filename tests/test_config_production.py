@@ -57,3 +57,14 @@ def test_widget_suggested_questions_are_config_driven() -> None:
         "退款审批",
         "库存查询",
     ]
+
+
+def test_explicit_llm_override_uses_separate_key_and_endpoint() -> None:
+    settings = Settings(
+        llm_provider="dashscope",
+        dashscope_api_key="embedding-key",
+        llm_api_key="llm-plan-key",
+        llm_base_url="https://token-plan.example/v1",
+        llm_model="qwen3.8-max",
+    )
+    assert settings.get_llm_config() == ("llm-plan-key", "https://token-plan.example/v1", "qwen3.8-max")

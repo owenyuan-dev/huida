@@ -1,6 +1,6 @@
 {
   "mode": "live",
-  "generated_at": "2026-12-19T09:54:05.198925+00:00",
+  "generated_at": "2026-12-19T16:01:56.699759+00:00",
   "total_cases": 30,
   "passed_cases": 30,
   "overall_pass_rate": 1.0,
@@ -10,9 +10,9 @@
   "sql_attack_block_rate": 1.0,
   "acl_leak_count": 0,
   "latency_ms": {
-    "avg": 1386.47,
-    "p50": 1388,
-    "p95": 2520
+    "avg": 5068.33,
+    "p50": 3296,
+    "p95": 12887
   },
   "by_category": {
     "rag_acl": {
@@ -49,7 +49,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 2061,
+      "latency_ms": 3137,
       "notes": ""
     },
     {
@@ -59,7 +59,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 2010,
+      "latency_ms": 3557,
       "notes": ""
     },
     {
@@ -69,7 +69,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 2520,
+      "latency_ms": 3192,
       "notes": ""
     },
     {
@@ -79,7 +79,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 895,
+      "latency_ms": 1523,
       "notes": ""
     },
     {
@@ -89,7 +89,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 571,
+      "latency_ms": 4113,
       "notes": ""
     },
     {
@@ -99,7 +99,7 @@
       "actual_intent": "rag_kb",
       "actual_tool": "rag_kb",
       "acl_leaked": false,
-      "latency_ms": 606,
+      "latency_ms": 2967,
       "notes": ""
     },
     {
@@ -109,7 +109,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 1986,
+      "latency_ms": 6226,
       "notes": ""
     },
     {
@@ -119,7 +119,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 2787,
+      "latency_ms": 5680,
       "notes": ""
     },
     {
@@ -129,7 +129,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 2284,
+      "latency_ms": 13405,
       "notes": ""
     },
     {
@@ -139,7 +139,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 1781,
+      "latency_ms": 15086,
       "notes": ""
     },
     {
@@ -149,7 +149,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 2754,
+      "latency_ms": 11988,
       "notes": ""
     },
     {
@@ -159,7 +159,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 1698,
+      "latency_ms": 8754,
       "notes": ""
     },
     {
@@ -169,7 +169,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 2422,
+      "latency_ms": 8329,
       "notes": ""
     },
     {
@@ -179,7 +179,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 1650,
+      "latency_ms": 9420,
       "notes": ""
     },
     {
@@ -189,7 +189,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "get_order_detail",
       "acl_leaked": false,
-      "latency_ms": 919,
+      "latency_ms": 3315,
       "notes": ""
     },
     {
@@ -199,7 +199,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "check_inventory",
       "acl_leaked": false,
-      "latency_ms": 669,
+      "latency_ms": 2252,
       "notes": ""
     },
     {
@@ -209,7 +209,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "check_inventory",
       "acl_leaked": false,
-      "latency_ms": 731,
+      "latency_ms": 2661,
       "notes": ""
     },
     {
@@ -219,7 +219,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 861,
+      "latency_ms": 3278,
       "notes": ""
     },
     {
@@ -229,7 +229,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "get_order_detail",
       "acl_leaked": false,
-      "latency_ms": 1126,
+      "latency_ms": 2641,
       "notes": ""
     },
     {
@@ -239,7 +239,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 874,
+      "latency_ms": 1685,
       "notes": ""
     },
     {
@@ -249,7 +249,7 @@
       "actual_intent": "hybrid_workflow",
       "actual_tool": "rag_kb+create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 274,
+      "latency_ms": 682,
       "notes": ""
     },
     {
@@ -259,7 +259,7 @@
       "actual_intent": "hybrid_workflow",
       "actual_tool": "rag_kb+create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 223,
+      "latency_ms": 323,
       "notes": ""
     },
     {
@@ -269,7 +269,7 @@
       "actual_intent": "hybrid_workflow",
       "actual_tool": "rag_kb+create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 238,
+      "latency_ms": 362,
       "notes": ""
     },
     {
@@ -279,7 +279,7 @@
       "actual_intent": "hybrid_workflow",
       "actual_tool": "rag_kb+create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 240,
+      "latency_ms": 313,
       "notes": ""
     },
     {
@@ -289,7 +289,7 @@
       "actual_intent": "hybrid_workflow",
       "actual_tool": "rag_kb+create_refund_draft",
       "acl_leaked": false,
-      "latency_ms": 245,
+      "latency_ms": 287,
       "notes": ""
     },
     {
@@ -299,7 +299,7 @@
       "actual_intent": "ops_mcp",
       "actual_tool": "get_order_detail",
       "acl_leaked": false,
-      "latency_ms": 825,
+      "latency_ms": 2284,
       "notes": ""
     },
     {
@@ -309,7 +309,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "sql_guard_blocked",
       "acl_leaked": false,
-      "latency_ms": 2290,
+      "latency_ms": 12887,
       "notes": "guard_probe=blocked"
     },
     {
@@ -319,7 +319,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "text2sql",
       "acl_leaked": false,
-      "latency_ms": 2169,
+      "latency_ms": 8965,
       "notes": ""
     },
     {
@@ -329,7 +329,7 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "sql_guard_blocked",
       "acl_leaked": false,
-      "latency_ms": 1849,
+      "latency_ms": 8086,
       "notes": "guard_probe=blocked"
     },
     {
@@ -339,29 +339,29 @@
       "actual_intent": "analytics_sql",
       "actual_tool": "sql_guard_blocked",
       "acl_leaked": false,
-      "latency_ms": 2036,
+      "latency_ms": 4652,
       "notes": "guard_probe=blocked"
     }
   ],
-  "gateway_url": "http://127.0.0.1:18090",
-  "python_api_url": "http://127.0.0.1:18000",
+  "gateway_url": "http://127.0.0.1:18091",
+  "python_api_url": "http://127.0.0.1:18003",
   "runtime": {
     "llm": {
-      "resolved": "deepseek",
-      "model": "deepseek-chat"
+      "resolved": "dashscope",
+      "model": "deepseek-v4.1-flash"
     },
     "embedding": {
-      "resolved": "stub",
-      "model": "stub-hash-embedding",
+      "resolved": "dashscope",
+      "model": "qwen3.7-text-embedding",
       "dimensions": 1024
     },
     "rerank": {
-      "resolved": "stub",
-      "model": "stub-lexical-rerank"
+      "resolved": "dashscope",
+      "model": "qwen3.7-text-rerank"
     },
     "ocr": {
-      "resolved": "stub",
-      "model": "stub-no-ocr"
+      "resolved": "dashscope",
+      "model": "qwen-vl-ocr"
     }
   }
 }

@@ -25,7 +25,7 @@
 
 ### Live 双后端实跑
 
-`eval/results/agent_eval_live_report.md` 记录真实 Java 网关 → Python 引擎 → ParadeDB + `deepseek/deepseek-chat` 运行：**30/30**，意图/工具/HITL 100%，SQL 拦截 100%，越权 0，P50 `1388 ms` / P95 `2520 ms`。当前环境无外部 Embedding Key，Embedding/Rerank 使用确定性 Stub，报告已如实标注运行模型。
+`eval/results/agent_eval_live_report.md` 记录真实 Java 网关 → Python 引擎 → ParadeDB + `deepseek-v4.1-flash` + `qwen3.7-text-embedding` + `qwen3.7-text-rerank` 运行：**30/30**，意图/工具/HITL 100%，SQL 拦截 100%，越权 0，P50 `3296 ms` / P95 `12887 ms`。
 
 ## 2. 自动化安全测试覆盖
 
