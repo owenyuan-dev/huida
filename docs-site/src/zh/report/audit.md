@@ -29,5 +29,5 @@
 
 ## 2. 自动化安全测试覆盖
 
-- **Python（152 passed，Ruff 0 error，行覆盖率 67.95%）**：涵盖 `sql_guard` 25 条 AST 防护测试、`test_acl_and_governance` 密级与内部签名测试、`test_mcp_server` ContextVar 防伪造提权、`test_agent_hitl` 多轮状态隔离与跨用户 `thread_id` 拦截、`test_sse_disconnect` 断连止损与 `test_tracing` 离线审计降级。
+- **Python（153 passed，Ruff 0 error，行覆盖率 67.66%）**：涵盖 `sql_guard` 25 条 AST 防护测试、`test_acl_and_governance` 密级与内部签名测试、`test_mcp_server` ContextVar 防伪造提权、`test_agent_hitl` 多轮状态隔离与跨用户 `thread_id` 拦截、`test_sse_disconnect` 断连止损与 `test_tracing` 离线审计降级。
 - **Java（29 passed，JDK 17/21 / Maven）**：涵盖 `RefundLockTests` 并发 `SELECT FOR UPDATE` 防双退与部门隔离、`RedisRateLimiterTests` 原子 Lua 限流与超时降级、`ApprovalWorkflowTests` 短事务优先落定 + `kb_ids` 裁剪 + 幂等补偿重放。

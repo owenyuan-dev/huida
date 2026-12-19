@@ -1,6 +1,7 @@
 # Huida（慧答）v2 整体规划、单企业私有化架构与阶段性里程碑
 
 > **版本**：v2.0 单企业私有化双后端基线（✅ **Phase 0–4 共 29/29 项已 100% 收官并归档**｜最后校准：2026-12-13）
+> **语言范围**：v2 管理后台明确中文单语；保留 Naive UI locale 基础设施，不新增业务翻译。
 > **仓库定位**：**面向单企业内网私有化部署与一行嵌入的 AI 知识库与业务副驾驶旗舰平台**（Java 业务安全治理 + Python 纯 AI 引擎解耦，支持开发期云端多模型与内网私有化 vLLM / Ollama 零代码切换）。
 > **归档执行总控**：[.agents/changes/archive/2026-12-13_huida-v2-roadmap/proposal.md](../.agents/changes/archive/2026-12-13_huida-v2-roadmap/proposal.md) & [tasks.md](../.agents/changes/archive/2026-12-13_huida-v2-roadmap/tasks.md)
 > **v2.1 执行计划**：[DEVELOPMENT-PLAN.md](./DEVELOPMENT-PLAN.md)

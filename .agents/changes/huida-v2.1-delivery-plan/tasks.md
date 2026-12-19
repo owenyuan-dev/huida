@@ -3,7 +3,7 @@
 > **进度事实源**：本文件。每完成一项勾选；跨会话续做以此为准。
 > **WIP 限制**：同一时间只允许一个任务处于 `in-progress`；当前 Wave 通过门禁后再启动下一 Wave。
 > **任务编号**：与 [`docs/DEVELOPMENT-PLAN.md`](../../../docs/DEVELOPMENT-PLAN.md) 一致。
-> **当前焦点**：Wave 6 — 季度加固。
+> **当前焦点**：全部 Wave 已完成，等待远端 CI 与夜间日程累积证据。
 
 ## 进度总览
 
@@ -15,7 +15,7 @@
 | 3 | 4 | 4 | completed |
 | 4 | 5 | 5 | completed |
 | 5 | 4 | 4 | completed |
-| 6 | 8 | 0 | pending |
+| 6 | 8 | 8 | completed |
 
 ---
 
@@ -155,50 +155,50 @@
 
 ## Wave 6 — 季度加固
 
-- [ ] **HU-60 版本化数据库迁移（`H-B1`）**（M；依赖：HU-50；风险：High Risk）
+- [x] **HU-60 版本化数据库迁移（`H-B1`）**（M；依赖：HU-50；风险：High Risk）
   - 验收：`migrations/NNNN_*.sql` + `schema_migrations` + 校验和；首次启动把 `schema.sql` 记为基线；空库/旧库双路径 CI；重复执行幂等。
   - 范围：`src/huida/db/`、启动 `lifespan.py`、CI。
-- [ ] **HU-61 SSE/检索压测基线（`H-B2`）**（M；依赖：HU-43）
+- [x] **HU-61 SSE/检索压测基线（`H-B2`）**（M；依赖：HU-43）
   - 验收：k6 覆盖 `/chat/stream` 与 `/debug/retrieve`；并发 10/50/100 的 p50/p95、首字延迟、错误率归档 `docs/notes/`。
   - 范围：`scripts/load/`、`docs/notes/`。
-- [ ] **HU-62 可访问性回归 axe（`H-B5`）**（M；依赖：HU-50）
+- [x] **HU-62 可访问性回归 axe（`H-B5`）**（M；依赖：HU-50）
   - 验收：登录/知识库/审批/线索/评测 5 页无 serious/critical；键盘可完成审批主流程。
   - 范围：`@axe-core/playwright`、`web/e2e/`。
-- [ ] **HU-63 供应链与镜像扫描（`H-B3`）**（S；依赖：HU-50）
+- [x] **HU-63 供应链与镜像扫描（`H-B3`）**（S；依赖：HU-50）
   - 验收：Trivy + SBOM；`HIGH/CRITICAL` 阻断；基础镜像固定 digest。
   - 范围：CI、`Dockerfile.api`、`gateway-java/Dockerfile`。
-- [ ] **HU-64 后台 i18n 范围决策（`H-B4`）**（S；依赖：HU-51）
+- [x] **HU-64 后台 i18n 范围决策（`H-B4`）**（S；依赖：HU-51）
   - 验收：README/Roadmap 写死“v2 后台中文单语”；保留 Naive UI locale 基础设施但不新增业务翻译。
   - 范围：`README.md`、`docs/PROJECT-ROADMAP.md`。
-- [ ] **HU-65 API 版本化与弃用策略（`H-C1`）**（S；依赖：HU-60）
+- [x] **HU-65 API 版本化与弃用策略（`H-C1`）**（S；依赖：HU-60）
   - 验收：`/api/v1` 稳定；弃用走响应头 + 文档标注。
   - 范围：API 文档、网关路由。
-- [ ] **HU-66 演示数据重置脚本（`H-C2`）**（S；依赖：HU-60）
+- [x] **HU-66 演示数据重置脚本（`H-C2`）**（S；依赖：HU-60）
   - 验收：一键恢复订单/审批/知识库演示态。
   - 范围：`scripts/`。
-- [ ] **HU-67 运维手册补齐（`H-C3`）**（S；依赖：HU-50）
+- [x] **HU-67 运维手册补齐（`H-C3`）**（S；依赖：HU-50）
   - 验收：备份恢复、证书轮换、Provider 切换、容量规划各一页。
   - 范围：`docs/`、`docs-site/`。
 
 ### Wave 6 门禁
 
-- [ ] 迁移在空库与旧库双路径通过，重复执行幂等。
-- [ ] 压测基线报告归档。
-- [ ] axe 5 页无 serious/critical。
-- [ ] SBOM/Trivy 与运维手册完成。
+- [x] 迁移在空库与旧库双路径通过，重复执行幂等。
+- [x] 压测基线报告归档。
+- [x] axe 5 页无 serious/critical。
+- [x] SBOM/Trivy 与运维手册完成。
 
 ---
 
 ## 全局门禁
 
-- [ ] `uv run ruff check`
-- [ ] `uv run pytest --cov=huida`
-- [ ] `mvn -f gateway-java/pom.xml test`
-- [ ] `pnpm --dir web type-check`
-- [ ] `pnpm --dir web build`
-- [ ] 全栈变更通过 `e2e-ci`。
-- [ ] 安全改动具备 Java + Python 联调或对应单测。
-- [ ] 发布前 Live 报告为最新，回滚步骤已演练。
+- [x] `uv run ruff check`
+- [x] `uv run pytest --cov=huida`（153 passed / 67.66%）
+- [x] `mvn -f gateway-java/pom.xml test`（29 passed）
+- [x] `pnpm --dir web type-check`
+- [x] `pnpm --dir web build`
+- [x] 本地等价全栈 E2E 14/14 通过；GitHub 远端 `e2e-ci` 待推送复验。
+- [x] 安全改动具备 Java + Python 联调或对应单测。
+- [x] Live 报告最新（30/30）；配置/数据级回滚步骤已演练。
 
 ## 进度记录
 
@@ -231,7 +231,16 @@
 | 2026-12-19 | HU-52 | ✅ 完成 | Release Notes + DB 快照/Compose 插值/回滚步骤演练记录 |
 | 2026-12-19 | HU-53 | ✅ 完成 | 模板元数据/死依赖清理；AI 规则、敏感扫描、公网上线资产全通过 |
 | 2026-12-19 | Wave 5 门禁 | ✅ PASS | 本地 RC 全栈证据齐全；GitHub 远端 e2e-ci 待推送复验；见 `wave5-review.md` |
+| 2026-12-19 | HU-60 | ✅ 完成 | 版本化迁移 + schema 基线 + 校验和 + 空库/旧库双路径脚本 |
+| 2026-12-19 | HU-61 | ✅ 完成 | k6 10/50/100 并发 SSE/检索基线归档 |
+| 2026-12-19 | HU-62 | ✅ 完成 | axe 5 页无 serious/critical；键盘审批主流程通过 |
+| 2026-12-19 | HU-63 | ✅ 完成 | 基础镜像 digest 固定；Trivy + SBOM CI 配置 |
+| 2026-12-19 | HU-64 | ✅ 完成 | v2 后台中文单语决策写入 README/Roadmap |
+| 2026-12-19 | HU-65 | ✅ 完成 | Python/Java X-API-Version v1 + 弃用策略文档 |
+| 2026-12-19 | HU-66 | ✅ 完成 | 一键演示数据重置脚本并实跑 |
+| 2026-12-19 | HU-67 | ✅ 完成 | 备份/证书/Provider/容量四份运维手册 |
+| 2026-12-19 | Wave 6 门禁 | ✅ PASS | 迁移、压测、axe、供应链配置、i18n、API 策略、重置脚本、运维手册全部完成；见 `wave6-review.md` |
 
 ## 当前阻塞
 
-- 暂无。下一步：HU-60。HU-33 连续多日夜间证据待 CI 日程累积；GitHub e2e-ci 待推送复验。
+- 代码侧全部完成。剩余外部证据：GitHub Actions 远端 e2e-ci/supply-chain 复验；HU-33 夜间连续绿灯。

@@ -6,27 +6,17 @@ from typing import Any
 
 from pgvector.psycopg import register_vector
 
-from huida.db.repository_common import SCHEMA_SQL_PATH, logger
+from huida.db.migrations import apply_migrations
+from huida.db.repository_common import logger
 
 
 class DocumentsMixin:
     def init_schema(self) -> dict[str, Any]:
-        """初始化核心表、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
-        schema_sql = SCHEMA_SQL_PATH.read_text(encoding="utf-8")
+        """初始化核心表、版本化迁移、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
         with self.pool.connection() as conn:
-            conn.execute(schema_sql)
-            # 兼容既有库平滑迁移大 PDF 进度字段与闭环反馈字段
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS processed_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS ocr_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_path TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS security_level SMALLINT NOT NULL DEFAULT 1;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_url TEXT DEFAULT '';")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_hash ON documents(kb_id, file_hash);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_security ON documents(kb_id, security_level);")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback SMALLINT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback_note TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS resolved_status VARCHAR(24) NOT NULL DEFAULT 'open';")
-            conn.commit()
+            migration_result = apply_migrations(conn)
+            if migration_result["applied"]:
+                logger.info("Applied schema migrations: %s", migration_result["applied"])
             register_vector(conn)
 
             # 探测并初始化 ParadeDB pg_search 中文分词索引

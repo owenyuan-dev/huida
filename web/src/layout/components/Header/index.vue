@@ -6,7 +6,7 @@
       v-if="navMode === 'horizontal' || (navMode === 'horizontal-mix' && mixMenu)"
     >
       <div class="logo" v-if="navMode === 'horizontal'">
-        <img :src="websiteConfig.logo" alt="" />
+        <img :src="websiteConfig.logo" :alt="websiteConfig.title" />
         <h2 v-show="!collapsed" class="title">{{ websiteConfig.title }}</h2>
       </div>
       <AsideMenu
@@ -21,6 +21,9 @@
       <!-- 菜单收起 -->
       <div
         class="ml-1 layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        aria-label="展开或收起菜单"
         @click="handleMenuCollapsed"
       >
         <n-icon size="18" v-if="collapsed">
@@ -34,6 +37,9 @@
       <div
         class="mr-1 layout-header-trigger layout-header-trigger-min"
         v-if="headerSetting.isReload"
+        role="button"
+        tabindex="0"
+        aria-label="刷新页面"
         @click="reloadPage"
       >
         <n-icon size="18">
@@ -76,6 +82,9 @@
         class="layout-header-trigger layout-header-trigger-min"
         v-for="item in iconList"
         :key="item.icon"
+        role="button"
+        tabindex="0"
+        :aria-label="item.tips"
       >
         <n-tooltip placement="bottom">
           <template #trigger>
@@ -87,7 +96,12 @@
         </n-tooltip>
       </div>
       <!--切换全屏-->
-      <div class="layout-header-trigger layout-header-trigger-min">
+      <div
+        class="layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        :aria-label="t('layout.header.fullscreen')"
+      >
         <n-tooltip placement="bottom">
           <template #trigger>
             <n-icon size="18">
@@ -108,7 +122,13 @@
         </n-dropdown>
       </div>
       <!--设置-->
-      <div class="layout-header-trigger layout-header-trigger-min" @click="openSetting">
+      <div
+        class="layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        :aria-label="t('layout.header.projectConfig')"
+        @click="openSetting"
+      >
         <n-tooltip placement="bottom-end">
           <template #trigger>
             <n-icon size="18" style="font-weight: bold">

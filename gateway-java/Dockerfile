@@ -2,8 +2,8 @@
 # Huida（慧答）v2 Java 企业业务治理核心多阶段非 root 生产镜像
 # Spring Boot 3.4 WebFlux + HikariCP JDBC + Reactive Redis Lua
 # ============================================================
-ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21-alpine
-ARG JRE_IMAGE=eclipse-temurin:21-jre-alpine
+ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21-alpine@sha256:308cba8b638ed7e4658cea3f8399066219466211c805f6d5728c3c9c7614661b
+ARG JRE_IMAGE=eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 
 FROM ${MAVEN_IMAGE} AS builder
 WORKDIR /app

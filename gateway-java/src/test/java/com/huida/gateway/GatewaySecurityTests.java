@@ -85,6 +85,7 @@ class GatewaySecurityTests {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().exists("X-Request-ID")
+                .expectHeader().valueEquals("X-API-Version", "v1")
                 .expectBody()
                 .jsonPath("$.token").isNotEmpty()
                 .jsonPath("$.role").isEqualTo("ROLE_RD")

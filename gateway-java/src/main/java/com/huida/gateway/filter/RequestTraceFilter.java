@@ -36,9 +36,13 @@ public class RequestTraceFilter implements WebFilter {
 
         exchange.getAttributes().put(REQUEST_ID_ATTR, requestId);
         exchange.getResponse().getHeaders().set(REQUEST_ID_HEADER, requestId);
+        String rawPath = exchange.getRequest().getPath().value();
+        if (rawPath != null && rawPath.startsWith("/api/")) {
+            exchange.getResponse().getHeaders().set("X-API-Version", "v1");
+        }
 
         String method = exchange.getRequest().getMethod().name();
-        String path = escapeJson(exchange.getRequest().getPath().value());
+        String path = escapeJson(rawPath);
 
         return chain.filter(exchange)
                 .doFinally(signalType -> {

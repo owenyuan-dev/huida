@@ -35,6 +35,11 @@ jobs:
         run: |
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Verify versioned migrations
+        run: |
+          docker cp scripts/check_migrations.py huida-api:/tmp/check_migrations.py
+          docker compose exec -T api python /tmp/check_migrations.py
+
       - name: Cross-role HITL approve + reject
         id: hitl
         run: |

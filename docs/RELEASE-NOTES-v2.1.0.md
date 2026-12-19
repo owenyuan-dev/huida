@@ -31,7 +31,7 @@
 | 门禁 | 结果 |
 | :--- | :--- |
 | Ruff | ✅ clean |
-| Pytest | ✅ 152 passed / 67.95% |
+| Pytest | ✅ 153 passed / 67.66% |
 | Maven | ✅ 29 passed（JDK 17/21） |
 | Web type-check + build | ✅ 通过 |
 | Stub RAG E2E | ✅ 4 文档真实入库 + 检索 + ACL |

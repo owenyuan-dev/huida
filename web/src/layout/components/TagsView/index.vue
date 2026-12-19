@@ -14,6 +14,9 @@
         <span
           class="tabs-card-prev"
           :class="{ 'tabs-card-prev-hide': !scrollable }"
+          role="button"
+          tabindex="0"
+          aria-label="向左滚动标签页"
           @click="scrollPrev"
         >
           <n-icon size="16" color="#515a6e">
@@ -23,6 +26,9 @@
         <span
           class="tabs-card-next"
           :class="{ 'tabs-card-next-hide': !scrollable }"
+          role="button"
+          tabindex="0"
+          aria-label="向右滚动标签页"
           @click="scrollNext"
         >
           <n-icon size="16" color="#515a6e">
@@ -40,7 +46,14 @@
                 @contextmenu="handleContextMenu($event, element)"
               >
                 <span>{{ tr(element.meta.title) }}</span>
-                <n-icon size="14" @click.stop="closeTabItem(element)" v-if="!element.meta.affix">
+                <n-icon
+                  size="14"
+                  role="button"
+                  tabindex="0"
+                  :aria-label="`关闭 ${tr(element.meta.title)}`"
+                  @click.stop="closeTabItem(element)"
+                  v-if="!element.meta.affix"
+                >
                   <CloseOutlined />
                 </n-icon>
               </div>
@@ -55,7 +68,7 @@
           placement="bottom-end"
           :options="TabsMenuOptions"
         >
-          <div class="tabs-close-btn">
+          <div class="tabs-close-btn" role="button" tabindex="0" aria-label="标签页操作">
             <n-icon size="16" color="#515a6e">
               <DownOutlined />
             </n-icon>

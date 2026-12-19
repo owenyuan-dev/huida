@@ -20,7 +20,8 @@ The public documentation site is the primary entry point and defaults to English
 | [v2.1 delivery & development plan](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 task order, dependencies, acceptance gates, and quarterly hardening |
 | [v2.1 release notes](./RELEASE-NOTES-v2.1.0.md) | — | ✅ | Release highlights, upgrade notes, verification evidence, rollback |
 | [Open-source release checklist](./OPEN-SOURCE-RELEASE-CHECKLIST.md) | — | ✅ | Template metadata, dead dependencies, sensitive scan results |
-| [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning |
+| [Operations runbooks](./runbooks/) | — | ✅ | Backup/restore, certificate rotation, provider switch, capacity planning |
+| [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning, Docling/load baselines |
 
 ## Language policy
 

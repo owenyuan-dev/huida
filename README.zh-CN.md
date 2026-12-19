@@ -8,6 +8,12 @@
 
 ---
 
+## 语言范围（v2 明确决策）
+
+- **管理后台 v2 为中文单语**：不新增业务页面英文翻译，不维护双语文案矩阵。
+- 保留 Naive UI `locale` / `dateLocale` 基础设施，便于未来版本按需扩展。
+- 面向公网挂件与多端 SDK 的英文能力仍保留，但不等于后台全量 i18n。
+
 ## 快速导航
 
 - [系统架构与零信任边界](#系统架构与零信任边界)
@@ -95,7 +101,7 @@ flowchart LR
 
 | 验证维度 | 命令 / 场景 | 实测结果 |
 | :--- | :--- | :--- |
-| **Python AI 引擎单测** | `uv run pytest --cov=huida` + `uv run ruff check` | **152 passed / 行覆盖率 67.95%**（覆盖密级 ACL、SQL 注入攻防、HITL 恢复、断连止损、Token 流、Stub RAG E2E、指标与离线 OCR 契约） |
+| **Python AI 引擎单测** | `uv run pytest --cov=huida` + `uv run ruff check` | **153 passed / 行覆盖率 67.66%**（覆盖密级 ACL、SQL 注入攻防、HITL 恢复、断连止损、Token 流、Stub RAG E2E、指标与离线 OCR 契约） |
 | **Java 治理与并发锁单测** | `mvn -f gateway-java/pom.xml test`（JDK 17/21） | **29 passed**（含并发退款悲观锁、Reactive Lua 限流与指标、审批补偿、线程归属与 Prometheus 端点） |
 | **ParadeDB `EXPLAIN` 实测** | 真库 `EXPLAIN (ANALYZE, BUFFERS)`（`huida-pg :5433`） | 部门+状态查询命中 `idx_orders_dept_status` **`0.129 ms`**；退款悲观锁命中 `LockRows -> Index Scan (orders_order_no_key)` **`0.110 ms`** 单行锁 |
 | **多端构建与文档站** | `web/` + `packages/{widget,cli}` + `docs-site/` | 全部 TypeScript 校验与构建通过，VitePress 零死链 |

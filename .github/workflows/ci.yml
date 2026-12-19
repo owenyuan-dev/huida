@@ -146,6 +146,33 @@ jobs:
             -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
 
+  supply-chain-ci:
+    name: Supply Chain (Trivy HIGH/CRITICAL + SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          skip-dirs: .venv,node_modules,target,dist,.git,web/dist,docs-site/node_modules
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: huida-sbom.spdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: huida-sbom
+          path: huida-sbom.spdx.json
+          retention-days: 14
+
   e2e-ci:
     name: Browser E2E (Auth / Admin BFF / Approvals / Knowledge / Leads / Eval)
     runs-on: ubuntu-latest
@@ -171,6 +198,10 @@ jobs:
         run: |
           docker compose ps
           docker compose logs --tail=200
+      - name: Trivy image scan (HIGH/CRITICAL)
+        run: |
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest             image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress             huida-api huida-gateway huida-web
+
       - name: Wait for web health
         run: |
           for _ in $(seq 1 60); do
@@ -184,6 +215,11 @@ jobs:
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Verify versioned migrations (empty + existing DB)
+        run: |
+          docker cp scripts/check_migrations.py huida-api:/tmp/check_migrations.py
+          docker compose exec -T api python /tmp/check_migrations.py
+
       - name: Run deterministic Stub RAG E2E
         run: |
           docker cp scripts/stub_rag_e2e.py huida-api:/tmp/stub_rag_e2e.py
@@ -217,6 +253,17 @@ jobs:
           SQL
           docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261208-005 --decision approved
           docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261207-004 --decision rejected
+
+      - name: Reseed fixtures for accessibility
+        run: |
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
+
+      - name: Accessibility regression (axe 5 pages + keyboard approval)
+        working-directory: web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8088
+        run: pnpm exec playwright test e2e/accessibility.spec.ts
 
       - name: Upload failure diagnostics
         if: always()

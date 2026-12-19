@@ -2,7 +2,7 @@
 # Huida（慧答）v2 Python 纯 AI 引擎多阶段非 root 生产镜像
 # 同时支持 FastAPI AI 服务（:8000）与独立 FastMCP 业务桥接服务（:8020）
 # ============================================================
-ARG PYTHON_IMAGE=python:3.12-slim
+ARG PYTHON_IMAGE=python:3.12-slim-bookworm@sha256:632b142d1919e68b62ff253ce73cec78dc0ea7ae7809f096f50e36311ac3d0b2
 
 FROM ${PYTHON_IMAGE} AS builder
 

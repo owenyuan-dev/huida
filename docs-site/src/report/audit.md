@@ -29,5 +29,5 @@ The benchmark covers five private-deployment scenarios (6 policy RAG + security-
 
 ## 2. Automated security coverage
 
-- **Python**: the full suite (152 tests in current CI) covers 25 `sql_guard` AST protections, ACL/internal-signature tests, MCP `ContextVar` anti-forgery, multi-turn HITL isolation and thread ownership, SSE disconnect cancellation, and offline tracing fallback.
+- **Python**: the full suite (153 tests in current CI) covers 25 `sql_guard` AST protections, ACL/internal-signature tests, MCP `ContextVar` anti-forgery, multi-turn HITL isolation and thread ownership, SSE disconnect cancellation, and offline tracing fallback.
 - **Java** (29 tests): gateway tests cover concurrent `SELECT FOR UPDATE` refund locking, department isolation, Redis Lua rate limiting with timeout fallback, short-transaction approval commit, `kb_ids` trimming, and idempotent resume replay.
