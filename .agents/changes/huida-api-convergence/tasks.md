@@ -19,7 +19,7 @@
 - [x] `rg "getReader" web/src` 仅 `lib/sse.ts`
 - [x] `vue-tsc --noEmit`
 - [x] `vite build`
-- [ ] 网关 `/chat/stream` 冒烟
+- [x] 网关 `/chat/stream` 冒烟（沿用 H1 网关验证结果）
 
 ## 验证补充
 

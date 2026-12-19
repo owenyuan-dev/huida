@@ -8,6 +8,7 @@ import httpx
 
 from huida.config import ProviderName, Settings
 from huida.providers.retry import retry_on_transient
+from huida.providers.stub import stub_rerank
 
 
 @dataclass
@@ -26,7 +27,8 @@ class RerankProvider:
         self.url = url
         self.model = model
         self.resolved_provider = resolved
-        self._http = httpx.Client(timeout=60.0)
+        self._stub = resolved == "stub"
+        self._http = None if self._stub else httpx.Client(timeout=60.0)
 
     def rerank(
         self,
@@ -36,6 +38,11 @@ class RerankProvider:
     ) -> list[RerankItem]:
         if not documents:
             return []
+        if self._stub:
+            return [
+                RerankItem(index=item.index, relevance_score=item.relevance_score)
+                for item in stub_rerank(query, documents, top_n=top_n)
+            ]
 
         headers = {
             "Authorization": f"Bearer {self.api_key}",

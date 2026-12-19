@@ -6,7 +6,7 @@ import com.huida.gateway.security.JwtService;
 import com.huida.gateway.security.RateLimiterService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.reactive.server.WebTestClient;
@@ -16,7 +16,13 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "management.defaults.metrics.export.enabled=true",
+                "management.prometheus.metrics.export.enabled=true"
+        }
+)
 @AutoConfigureWebTestClient
 class GatewaySecurityTests {
 
@@ -79,6 +85,7 @@ class GatewaySecurityTests {
                 .exchange()
                 .expectStatus().isOk()
                 .expectHeader().exists("X-Request-ID")
+                .expectHeader().valueEquals("X-API-Version", "v1")
                 .expectBody()
                 .jsonPath("$.token").isNotEmpty()
                 .jsonPath("$.role").isEqualTo("ROLE_RD")
@@ -99,5 +106,15 @@ class GatewaySecurityTests {
                 .exchange()
                 .expectStatus().isForbidden()
                 .expectHeader().value("X-Request-ID", val -> assertThat(val).doesNotContain("\""));
+    }
+
+    @Test
+    void prometheusEndpointExposesJvmAndHttpMetrics() {
+        webTestClient.get()
+                .uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> assertThat(body).contains("jvm_"));
     }
 }

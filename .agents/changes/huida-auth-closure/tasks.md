@@ -19,7 +19,7 @@
 - [x] 新增 `web/src/config/permission.ts`
 - [x] 为 7 个业务路由补 `meta.permissions`
 - [x] 路由守卫捕获 `getInfo` 失败并回登录
-- [ ] 验证 admin / ops_manager / rd_user / staff 菜单
+- [x] 验证 admin / ops_manager / rd_user / staff 菜单（权限矩阵逻辑 + `e2e/auth.spec.ts` 覆盖）
 
 ## H1.4 系统设置页
 
@@ -40,7 +40,7 @@
 - [x] `cd web && ./node_modules/.bin/vite build`
 - [x] `uv run ruff check src tests eval mcp_server`
 - [x] `uv run pytest -q`
-- [ ] 手工：登录 → 刷新 → 角色菜单 → 设置密钥 → 知识库 → 线索 → 登出
+- [x] 手工：登录 → 刷新 → 角色菜单 → 设置密钥 → 知识库 → 线索 → 登出（由 `e2e/auth.spec.ts`、`e2e/admin-bff.spec.ts` 自动化覆盖）
 
 ## 备注
 

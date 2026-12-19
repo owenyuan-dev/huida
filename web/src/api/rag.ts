@@ -11,6 +11,11 @@ import {
   requestJsonAt,
 } from '@/lib/http';
 import { consumeSse } from '@/lib/sse';
+import type { components } from './openapi';
+
+type ApiChatRequest = components['schemas']['ChatRequest'];
+type ApiDebugRetrieveRequest = components['schemas']['DebugRetrieveRequest'];
+type ApiKnowledgeBaseCreate = components['schemas']['KnowledgeBaseCreate'];
 
 const RAG_BASE = '/rag-api/api/v1';
 const GATEWAY_BASE = '/gateway-api/api/gateway';
@@ -118,17 +123,8 @@ export interface CandidateChunkItem {
   rerank_score: number | null;
 }
 
-export interface DebugRetrieveRequest {
-  query: string;
-  kb_ids?: number[] | null;
-  retrieval_mode: RetrievalMode;
-  use_rerank: boolean;
-  top_k?: number;
-  top_n?: number;
-  refusal_threshold?: number | null;
-  max_per_doc?: number | null;
-  use_query_rewrite?: boolean;
-}
+export type DebugRetrieveRequest = Partial<ApiDebugRetrieveRequest> &
+  Pick<ApiDebugRetrieveRequest, 'query'>;
 
 export interface DebugRetrieveResponse {
   query: string;
@@ -146,20 +142,7 @@ export interface DebugRetrieveResponse {
   final_candidates: CandidateChunkItem[];
 }
 
-export interface ChatRequestPayload {
-  question: string;
-  kb_ids?: number[] | null;
-  retrieval_mode: RetrievalMode;
-  use_rerank: boolean;
-  use_parent_context: boolean;
-  top_k?: number;
-  top_n?: number;
-  refusal_threshold?: number | null;
-  max_per_doc?: number | null;
-  use_query_rewrite?: boolean;
-  use_semantic_cache?: boolean;
-  user_id?: string;
-}
+export type ChatRequestPayload = Partial<ApiChatRequest> & Pick<ApiChatRequest, 'question'>;
 
 export interface QALogItem {
   id: number;
@@ -279,11 +262,10 @@ export async function listKbs(): Promise<KnowledgeBaseItem[]> {
   return res.items;
 }
 
-export async function createKb(payload: {
-  name: string;
-  description?: string;
-  department_code?: string;
-}): Promise<KnowledgeBaseItem> {
+export type KnowledgeBaseCreatePayload = Partial<ApiKnowledgeBaseCreate> &
+  Pick<ApiKnowledgeBaseCreate, 'name'>;
+
+export async function createKb(payload: KnowledgeBaseCreatePayload): Promise<KnowledgeBaseItem> {
   const res = await adminRequestJson<{ item: KnowledgeBaseItem }>('/kbs', {
     method: 'POST',
     body: JSON.stringify(payload),
@@ -328,6 +310,13 @@ export async function uploadDocument(params: {
 
 export function getDocumentChunks(docId: number): Promise<DocumentChunksResponse> {
   return adminRequestJson<DocumentChunksResponse>(`/documents/${docId}/chunks`);
+}
+
+export function retryDocument(docId: number): Promise<{ document_id: number; status: string; retried: boolean }> {
+  return adminRequestJson<{ document_id: number; status: string; retried: boolean }>(
+    `/documents/${docId}/retry`,
+    { method: 'POST' }
+  );
 }
 
 export function deleteDocument(docId: number): Promise<{ deleted: boolean; doc_id: number }> {
@@ -529,14 +518,14 @@ export async function listContactRequests(params: {
   if (params.status) query.set('status', params.status);
   query.set('limit', String(params.limit ?? 50));
   query.set('offset', String(params.offset ?? 0));
-  return requestJson(`/contact?${query.toString()}`);
+  return adminRequestJson(`/contact?${query.toString()}`);
 }
 
 export async function updateContactRequest(
   id: number,
   status: ContactRequestItem['status'],
 ): Promise<{ item: { id: number; status: string; updated_at: string } }> {
-  return requestJson(`/contact/${id}`, {
+  return adminRequestJson(`/contact/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });

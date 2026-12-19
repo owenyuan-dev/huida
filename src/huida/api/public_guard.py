@@ -5,24 +5,25 @@ from __future__ import annotations
 import logging
 from datetime import UTC, datetime
 
-import redis
+import redis.asyncio as redis_asyncio
 from fastapi import HTTPException, Request
 
 from huida.config import Settings, get_settings
+from huida.observability.metrics import RATE_LIMIT_REJECTIONS_TOTAL
 
 logger = logging.getLogger("huida.public_guard")
 
-_client: redis.Redis | None = None
+_client: redis_asyncio.Redis | None = None
 _client_url: str = ""
 
 
-def _get_redis(settings: Settings) -> redis.Redis | None:
+def _get_redis(settings: Settings) -> redis_asyncio.Redis | None:
     global _client, _client_url
     url = settings.redis_url.strip()
     if not url:
         return None
     if _client is None or _client_url != url:
-        _client = redis.Redis.from_url(url, socket_timeout=0.4, socket_connect_timeout=0.4)
+        _client = redis_asyncio.Redis.from_url(url, socket_timeout=0.4, socket_connect_timeout=0.4)
         _client_url = url
     return _client
 
@@ -42,15 +43,15 @@ def client_ip(request: Request | None, settings: Settings | None = None) -> str:
     return request.client.host if request.client else "unknown"
 
 
-def _hit(redis_client: redis.Redis, key: str, limit: int, ttl_seconds: int) -> None:
-    count = int(redis_client.incr(key))
+async def _hit(redis_client: redis_asyncio.Redis, key: str, limit: int, ttl_seconds: int) -> None:
+    count = int(await redis_client.incr(key))
     if count == 1:
-        redis_client.expire(key, ttl_seconds)
+        await redis_client.expire(key, ttl_seconds)
     if limit > 0 and count > limit:
         raise HTTPException(status_code=429, detail="请求过于频繁，请稍后再试")
 
 
-def enforce_public_quota(request: Request, *, kind: str = "chat") -> None:
+async def enforce_public_quota(request: Request, *, kind: str = "chat") -> None:
     """按业务类型执行窗口配额；管理员/内部请求由调用方自行跳过。"""
     settings = get_settings()
     try:
@@ -66,7 +67,7 @@ def enforce_public_quota(request: Request, *, kind: str = "chat") -> None:
     try:
         if kind == "contact":
             window = now.strftime("%Y%m%d%H")
-            _hit(
+            await _hit(
                 redis_client,
                 f"huida:quota:contact:ip:{ip}:{window}",
                 settings.contact_hourly_quota_per_ip,
@@ -75,19 +76,20 @@ def enforce_public_quota(request: Request, *, kind: str = "chat") -> None:
             return
 
         window = now.strftime("%Y%m%d")
-        _hit(
+        await _hit(
             redis_client,
             f"huida:quota:chat:ip:{ip}:{window}",
             settings.public_daily_quota_per_ip,
             172800,
         )
-        _hit(
+        await _hit(
             redis_client,
             f"huida:quota:chat:global:{window}",
             settings.public_daily_quota_global,
             172800,
         )
     except HTTPException:
+        RATE_LIMIT_REJECTIONS_TOTAL.labels(kind=kind).inc()
         raise
     except Exception as exc:  # noqa: BLE001
         logger.warning("Redis quota check unavailable, fail-open: %s", exc)

@@ -1,0 +1,104 @@
+name: Huida Nightly Fullstack HITL
+
+on:
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: huida-nightly-e2e
+  cancel-in-progress: false
+
+jobs:
+  nightly-hitl:
+    name: Nightly HITL Fullstack Regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      LLM_PROVIDER: stub
+      EMBEDDING_PROVIDER: stub
+      RERANK_PROVIDER: stub
+      JUDGE_PROVIDER: stub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start full stack
+        run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
+      - name: Wait for web health
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8088/rag-api/api/v1/health >/dev/null 2>&1; then exit 0; fi
+            sleep 5
+          done
+          docker compose logs --tail=200
+          exit 1
+      - name: Seed approval fixtures
+        run: |
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Verify versioned migrations
+        run: |
+          docker cp scripts/check_migrations.py huida-api:/tmp/check_migrations.py
+          docker compose exec -T api python /tmp/check_migrations.py
+
+      - name: Cross-role HITL approve + reject
+        id: hitl
+        run: |
+          docker cp scripts/hitl_initiator_e2e.py huida-api:/tmp/hitl_initiator_e2e.py
+          docker exec -i huida-pg psql -U huida -d huida -c "DELETE FROM approval_tasks WHERE target_ref IN ('ORD-20261208-005', 'ORD-20261207-004');"
+          docker exec -i huida-pg psql -U huida -d huida -c "UPDATE orders SET status='shipped', previous_status='', refund_reason='' WHERE order_no='ORD-20261208-005';"
+          docker exec -i huida-pg psql -U huida -d huida -c "UPDATE orders SET status='completed', previous_status='', refund_reason='' WHERE order_no='ORD-20261207-004';"
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py \
+            --gateway-url http://gateway:8090 --order-no ORD-20261208-005 --decision approved | tee /tmp/hitl-approve.log
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py \
+            --gateway-url http://gateway:8090 --order-no ORD-20261207-004 --decision rejected | tee /tmp/hitl-reject.log
+          {
+            echo "## Nightly HITL Summary"
+            echo ""
+            echo '```'
+            cat /tmp/hitl-approve.log
+            cat /tmp/hitl-reject.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Browser HITL regression
+        env:
+          E2E_FULL_STACK: '1'
+          E2E_BASE_URL: http://127.0.0.1:8088
+        run: |
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/agent-hitl-reset.sql
+          cd web
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test e2e/agent-hitl.spec.ts | tee /tmp/hitl-browser.log
+          {
+            echo "## Browser HITL"
+            echo '```'
+            tail -80 /tmp/hitl-browser.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload HITL diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: huida-nightly-hitl-${{ github.run_id }}
+          path: |
+            /tmp/hitl-approve.log
+            /tmp/hitl-reject.log
+            /tmp/hitl-browser.log
+            web/playwright-report
+            web/test-results
+          retention-days: 14
+      - name: Dump stack diagnostics on failure
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=300
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v

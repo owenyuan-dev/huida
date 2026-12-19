@@ -25,6 +25,9 @@ logger = logging.getLogger("huida.access")
 _insecure_admin_warned = False
 
 REQUEST_ID_HEADER = "X-Request-ID"
+API_VERSION_HEADER = "X-API-Version"
+# 弃用路由 -> RFC 8594 Sunset 日期；当前 v1 无弃用端点，保留统一策略入口
+DEPRECATED_ROUTES: dict[str, str] = {}
 INTERNAL_TOKEN_HEADER = "X-Internal-Token"
 _SAFE_REQUEST_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
 
@@ -66,6 +69,12 @@ class RequestContextMiddleware:
                     (k, v) for k, v in raw_headers if k.decode("latin-1").lower() != "x-request-id"
                 ]
                 raw_headers.append((b"x-request-id", request_id.encode("latin-1")))
+                if path.startswith("/api/v1"):
+                    raw_headers.append((b"x-api-version", b"v1"))
+                deprecated = DEPRECATED_ROUTES.get(path)
+                if deprecated:
+                    raw_headers.append((b"deprecation", b"true"))
+                    raw_headers.append((b"sunset", deprecated.encode("latin-1")))
                 message["headers"] = raw_headers
             await send(message)
 

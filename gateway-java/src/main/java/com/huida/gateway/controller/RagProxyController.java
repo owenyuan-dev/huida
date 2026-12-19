@@ -2,6 +2,7 @@ package com.huida.gateway.controller;
 
 import com.huida.gateway.config.GatewayProperties;
 import com.huida.gateway.filter.RequestTraceFilter;
+import com.huida.gateway.integration.PythonAiClient;
 import com.huida.gateway.security.JwtService;
 import com.huida.gateway.security.RateLimiterService;
 import org.slf4j.Logger;
@@ -19,7 +20,6 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
 import java.util.*;
 
 /**
@@ -33,22 +33,21 @@ import java.util.*;
 public class RagProxyController {
 
     private static final Logger log = LoggerFactory.getLogger(RagProxyController.class);
-    private static final long KB_CACHE_TTL_MS = 15_000L;
-
     private final WebClient ragWebClient;
+    private final PythonAiClient pythonAiClient;
     private final JwtService jwtService;
     private final RateLimiterService rateLimiter;
     private final GatewayProperties properties;
-    private volatile List<Map<String, Object>> cachedKbs = List.of();
-    private volatile long cachedKbsExpiresAtMs = 0L;
 
     public RagProxyController(
             WebClient ragWebClient,
+            PythonAiClient pythonAiClient,
             JwtService jwtService,
             RateLimiterService rateLimiter,
             GatewayProperties properties
     ) {
         this.ragWebClient = ragWebClient;
+        this.pythonAiClient = pythonAiClient;
         this.jwtService = jwtService;
         this.rateLimiter = rateLimiter;
         this.properties = properties;
@@ -80,7 +79,7 @@ public class RagProxyController {
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
     ) {
         JwtService.UserPrincipal user = requireUser(authHeader);
-        return fetchAllKbs().map(all -> {
+        return pythonAiClient.fetchAllKbs().map(all -> {
             List<Map<String, Object>> allowed = filterKbsByRole(all, user);
             return Map.of(
                     "items", allowed,
@@ -222,29 +221,6 @@ public class RagProxyController {
         headers.set("X-Max-Security-Level", String.valueOf(user.maxSecurityLevel()));
     }
 
-    @SuppressWarnings("unchecked")
-    private Mono<List<Map<String, Object>>> fetchAllKbs() {
-        long now = Instant.now().toEpochMilli();
-        if (now < cachedKbsExpiresAtMs && !cachedKbs.isEmpty()) {
-            return Mono.just(cachedKbs);
-        }
-        return ragWebClient.get()
-                .uri("/api/v1/kbs")
-                .headers(h -> {
-                    if (properties.getAdminApiKey() != null && !properties.getAdminApiKey().isBlank()) {
-                        h.set("X-Admin-Key", properties.getAdminApiKey());
-                    }
-                })
-                .retrieve()
-                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
-                .map(resp -> {
-                    List<Map<String, Object>> items = (List<Map<String, Object>>) resp.getOrDefault("items", List.of());
-                    cachedKbs = items;
-                    cachedKbsExpiresAtMs = Instant.now().toEpochMilli() + KB_CACHE_TTL_MS;
-                    return items;
-                });
-    }
-
     @ExceptionHandler(WebClientResponseException.class)
     public Mono<org.springframework.http.ResponseEntity<String>> handleDownstreamError(WebClientResponseException ex) {
         return Mono.just(org.springframework.http.ResponseEntity
@@ -258,7 +234,7 @@ public class RagProxyController {
             JwtService.UserPrincipal user
     ) {
         List<Long> requested = extractRequestedKbIds(rawBody.get("kb_ids"));
-        return fetchAllKbs().map(allKbs -> {
+        return pythonAiClient.fetchAllKbs().map(allKbs -> {
             List<Long> authorizedIds = computeAuthorizedKbIds(allKbs, user, requested);
             if (authorizedIds.isEmpty()) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, "当前角色无权访问所选知识库");

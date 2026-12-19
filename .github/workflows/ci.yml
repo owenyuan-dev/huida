@@ -146,8 +146,35 @@ jobs:
             -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
 
+  supply-chain-ci:
+    name: Supply Chain (Trivy HIGH/CRITICAL + SBOM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Trivy filesystem scan
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          severity: HIGH,CRITICAL
+          exit-code: '1'
+          ignore-unfixed: true
+          skip-dirs: .venv,node_modules,target,dist,.git,web/dist,docs-site/node_modules
+      - name: Generate SPDX SBOM
+        uses: anchore/sbom-action@v0
+        with:
+          path: .
+          format: spdx-json
+          output-file: huida-sbom.spdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@v4
+        with:
+          name: huida-sbom
+          path: huida-sbom.spdx.json
+          retention-days: 14
+
   e2e-ci:
-    name: Browser E2E (Auth / Admin BFF / Approvals)
+    name: Browser E2E (Auth / Admin BFF / Approvals / Knowledge / Leads / Eval)
     runs-on: ubuntu-latest
     timeout-minutes: 35
     steps:
@@ -159,7 +186,27 @@ jobs:
         with:
           node-version: '22'
       - name: Start full stack
-        run: docker compose up -d --build paradedb redis api gateway web
+        env:
+          # HU-30：CI 使用确定性 Stub 模型，真实解析/分块/向量化/检索路径零外部 Key 依赖
+          LLM_PROVIDER: stub
+          EMBEDDING_PROVIDER: stub
+          RERANK_PROVIDER: stub
+          JUDGE_PROVIDER: stub
+          ADMIN_API_KEY: e2e-admin-key-123456
+          WIDGET_API_KEY: e2e-widget-key-123456
+        run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
+      - name: Dump stack diagnostics
+        if: failure()
+        run: |
+          docker compose ps
+          docker compose logs --tail=200
+      - name: Trivy image scan (HIGH/CRITICAL)
+        run: |
+          for image in huida-api huida-gateway huida-web; do
+            echo "Scanning $image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "$image"
+          done
+
       - name: Wait for web health
         run: |
           for _ in $(seq 1 60); do
@@ -173,6 +220,16 @@ jobs:
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
           docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Verify versioned migrations (empty + existing DB)
+        run: |
+          docker cp scripts/check_migrations.py huida-api:/tmp/check_migrations.py
+          docker compose exec -T api python /tmp/check_migrations.py
+
+      - name: Run deterministic Stub RAG E2E
+        run: |
+          docker cp scripts/stub_rag_e2e.py huida-api:/tmp/stub_rag_e2e.py
+          docker compose exec -T -e ADMIN_API_KEY=e2e-admin-key-123456 api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
+
       - name: Install web deps and Chromium
         working-directory: web
         run: |
@@ -182,7 +239,37 @@ jobs:
         working-directory: web
         env:
           E2E_BASE_URL: http://127.0.0.1:8088
-        run: pnpm exec playwright test e2e/auth.spec.ts e2e/admin-bff.spec.ts e2e/approval.spec.ts e2e/approval-reject.spec.ts
+        run: >
+          pnpm exec playwright test
+          e2e/auth.spec.ts
+          e2e/admin-bff.spec.ts
+          e2e/approval.spec.ts
+          e2e/approval-reject.spec.ts
+          e2e/knowledge.spec.ts
+          e2e/leads.spec.ts
+          e2e/eval.spec.ts
+      - name: HITL initiator polling E2E (approve + reject)
+        run: |
+          docker cp scripts/hitl_initiator_e2e.py huida-api:/tmp/hitl_initiator_e2e.py
+          docker exec -i huida-pg psql -U huida -d huida <<'SQL'
+          DELETE FROM approval_tasks WHERE target_ref IN ('ORD-20261208-005', 'ORD-20261207-004');
+          UPDATE orders SET previous_status='', refund_reason='', status='shipped' WHERE order_no='ORD-20261208-005';
+          UPDATE orders SET previous_status='', refund_reason='', status='completed' WHERE order_no='ORD-20261207-004';
+          SQL
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261208-005 --decision approved
+          docker compose exec -T api python /tmp/hitl_initiator_e2e.py             --gateway-url http://gateway:8090 --order-no ORD-20261207-004 --decision rejected
+
+      - name: Reseed fixtures for accessibility
+        run: |
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
+
+      - name: Accessibility regression (axe 5 pages + keyboard approval)
+        working-directory: web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8088
+        run: pnpm exec playwright test e2e/accessibility.spec.ts
+
       - name: Upload failure diagnostics
         if: always()
         uses: actions/upload-artifact@v4

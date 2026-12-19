@@ -48,6 +48,12 @@ class DebugRetrieveRequest(BaseModel):
     max_security_level: int | None = Field(default=None, ge=1, le=3)
 
 
+class SqlGuardProbeRequest(BaseModel):
+    sql: str = Field(..., min_length=1, max_length=10000)
+    allowed_departments: list[str] = Field(default_factory=lambda: ["public"])
+    max_limit: int = Field(default=100, ge=1, le=500)
+
+
 class QaFeedbackRequest(BaseModel):
     rating: Literal[-1, 0, 1]
     note: str = Field(default="", max_length=500)

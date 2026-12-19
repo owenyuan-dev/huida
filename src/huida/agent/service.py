@@ -8,6 +8,7 @@ import time
 import uuid
 from collections.abc import AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import aclosing
+from datetime import UTC, datetime
 from typing import Any
 
 from langgraph.checkpoint.memory import MemorySaver
@@ -191,6 +192,8 @@ class AgentService:
                 "user_id": user_id,
                 "request_id": request_id,
                 "intent": "unknown",
+                "resolved_query": "",
+                "history_summary": str(existing_values.get("history_summary") or ""),
                 "extracted_order_no": "",
                 "extracted_keyword": "",
                 "wants_refund": False,
@@ -228,26 +231,52 @@ class AgentService:
             interrupt_payload: dict[str, Any] | None = None
             final_answer = ""
             pending_approval_in_flight = False
+            emitted_token = False
 
             try:
                 async with asyncio.timeout(self.wall_timeout_sec):
                     async with aclosing(
-                        self._graph.astream(initial_state, config=config, stream_mode="updates")
+                        self._graph.astream(
+                            initial_state,
+                            config=config,
+                            stream_mode=["updates", "custom"],
+                        )
                     ) as stream:
                         async for chunk in stream:
+                            if isinstance(chunk, tuple) and len(chunk) == 2:
+                                mode, data = chunk
+                            else:
+                                mode, data = "updates", chunk
+
+                            # synthesize_node 通过 get_stream_writer() 推送真实模型 Token
+                            if mode == "custom":
+                                if not isinstance(data, dict) or data.get("type") != "token":
+                                    continue
+                                content = str(data.get("content") or "")
+                                if not content:
+                                    continue
+                                if await _aborted():
+                                    logger.info("Agent stream client disconnected during token thread_id=%s", tid)
+                                    return
+                                emitted_token = True
+                                yield ("delta", {"content": content})
+                                continue
+
+                            if not isinstance(data, dict):
+                                continue
                             # 若 mcp_node 已落盘待审批单，必须允许 approval_node 完成 interrupt() 持久化，避免孤儿审批单
                             if not pending_approval_in_flight and await _aborted():
                                 logger.info("Agent stream client disconnected mid-graph thread_id=%s", tid)
                                 return
 
-                            if "__interrupt__" in chunk:
-                                interrupt_payload = _extract_interrupt_payload(chunk)
+                            if "__interrupt__" in data:
+                                interrupt_payload = _extract_interrupt_payload(data)
                                 pending_approval_in_flight = False
                                 if interrupt_payload and not await _aborted():
                                     yield ("approval_required", {**interrupt_payload, "thread_id": tid})
                                 continue
 
-                            for node_name, update in chunk.items():
+                            for node_name, update in data.items():
                                 if not isinstance(update, dict):
                                     continue
                                 if node_name == "route":
@@ -314,13 +343,13 @@ class AgentService:
             if await _aborted():
                 return
 
-            if final_answer:
-                step_size = 48
-                for idx in range(0, len(final_answer), step_size):
+            # 离线模板/HITL 终态未经过真实 Token 流时，按行一次性补齐，禁止再按固定 48 字符伪流式切分
+            if final_answer and not emitted_token:
+                for line in final_answer.splitlines(keepends=True):
                     if await _aborted():
-                        logger.info("Agent stream client disconnected during delta thread_id=%s", tid)
+                        logger.info("Agent stream client disconnected during fallback delta thread_id=%s", tid)
                         return
-                    yield ("delta", {"content": final_answer[idx : idx + step_size]})
+                    yield ("delta", {"content": line})
 
             latency_ms = int((time.perf_counter() - t_start) * 1000)
             self.tracer.record_event(
@@ -343,8 +372,54 @@ class AgentService:
                     "awaiting_approval": interrupt_payload is not None,
                     "approval_id": interrupt_payload.get("approval_id") if interrupt_payload else None,
                     "latency_ms": latency_ms,
+                    "token_stream": emitted_token,
                 },
             )
+
+    async def get_thread_status(self, *, thread_id: str, user_id: str = "") -> dict[str, Any]:
+        """查询会话线程状态：供发起人轮询审批终态与最终恢复答复，严格校验线程归属。"""
+        tid = (thread_id or "").strip()
+        if not tid:
+            return {"ok": False, "status": "not_found", "thread_id": tid, "message": "thread_id 不能为空"}
+
+        config: dict[str, Any] = {"configurable": {"thread_id": tid}, "recursion_limit": 16}
+        snapshot = await self._graph.aget_state(config)
+        values = getattr(snapshot, "values", None) or {}
+        owner = str(values.get("user_id") or "").strip()
+        if not owner or (user_id and owner != user_id):
+            return {
+                "ok": False,
+                "status": "forbidden",
+                "thread_id": tid,
+                "user_id": owner,
+                "message": "无权访问其他用户的会话线程",
+            }
+        if not values:
+            return {"ok": False, "status": "not_found", "thread_id": tid, "message": "会话线程不存在"}
+
+        pending = _extract_interrupt_payload(snapshot)
+        final_answer = str(values.get("final_answer") or "")
+        if pending is not None:
+            status = "awaiting_approval"
+        elif final_answer:
+            status = "completed"
+        else:
+            status = "running"
+
+        return {
+            "ok": True,
+            "thread_id": tid,
+            "status": status,
+            "user_id": owner,
+            "intent": values.get("intent", ""),
+            "approval_id": str(pending.get("approval_id")) if pending and pending.get("approval_id") else None,
+            "pending_action": pending,
+            "approval_decision": values.get("approval_decision"),
+            "approval_reviewer": values.get("approval_reviewer", ""),
+            "approval_comment": values.get("approval_comment", ""),
+            "final_answer": final_answer,
+            "updated_at": datetime.now(UTC).isoformat(),
+        }
 
     async def resume_approval(
         self,

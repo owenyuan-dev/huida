@@ -9,6 +9,7 @@ from typing import Annotated, Any
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, Header, HTTPException, Query, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
 from huida.api.helpers import verify_admin_key as _verify_admin_key
@@ -39,7 +40,7 @@ def build_contact_router() -> APIRouter:
     router = APIRouter(tags=["联系表单"])
 
     @router.post("/api/v1/contact")
-    def submit_contact(
+    async def submit_contact(
         request: Request,
         background_tasks: BackgroundTasks,
         body: ContactRequestIn,
@@ -54,9 +55,10 @@ def build_contact_router() -> APIRouter:
         if not body.consent:
             raise HTTPException(status_code=400, detail="请先同意隐私说明")
 
-        enforce_public_quota(request, kind="contact")
+        await enforce_public_quota(request, kind="contact")
         ip = client_ip(request, get_settings())
-        record = state.repo.create_contact_request(
+        record = await run_in_threadpool(
+            state.repo.create_contact_request,
             name=body.name.strip(),
             contact=body.contact.strip(),
             message=body.message.strip(),

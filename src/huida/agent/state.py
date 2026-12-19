@@ -23,6 +23,10 @@ class AgentState(TypedDict, total=False):
     request_id: str
 
     intent: AgentIntent
+    # 规则未命中时由轻量 LLM 结合多轮摘要改写后的可独立检索查询
+    resolved_query: str
+    # 有界多轮摘要（最多 MAX_HISTORY_SUMMARY_CHARS 字符）
+    history_summary: str
     extracted_order_no: str
     extracted_keyword: str
     wants_refund: bool

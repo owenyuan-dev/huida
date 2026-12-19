@@ -7,9 +7,15 @@ Huida is a single-enterprise private AI knowledge base and business copilot plat
 ## Why Huida
 
 - **Private by design**: one deployment per enterprise, no SaaS tenant model. Department RBAC and L1/L2/L3 document security levels are enforced as SQL pre-filters before retrieval.
-- **Dual-backend separation**: Spring Boot 3.4 WebFlux owns JWT/RBAC, rate limiting, audit, and business write transactions; FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
+- **Dual-backend separation**: Spring Boot 4.0 WebFlux owns JWT/RBAC, rate limiting, audit, and business write transactions; FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
 - **Embeddable**: one-line Shadow DOM widget, uni-app component, and `huida-cli` batch ingestion.
 - **Air-gap ready**: switch to on-prem vLLM / Ollama through the `local_openai` provider without code changes.
+
+## Language scope (v2 decision)
+
+- The v2 admin console is **Simplified-Chinese-only**; no new business-page English translations are planned.
+- Naive UI locale/date-locale infrastructure remains in place for future versions.
+- Public widget and SDK language support is separate from full admin i18n.
 
 ## Quickstart
 
@@ -36,6 +42,13 @@ Default endpoints:
 - [简体中文文档](https://owenyuan-dev.github.io/huida/zh/)
 
 ## Verification
+
+Latest verified evidence (2026-12-19):
+
+- Python: **153 passed**, 67.66% line coverage; Ruff clean.
+- Java: **29 passed** across JDK 17/21, including Prometheus endpoint and rate-limit metrics.
+- Live Agent Eval: **30/30**, intent/tool/HITL/SQL-block **100%**, ACL leaks **0**, P50 `1388 ms` / P95 `2520 ms` (`eval/results/agent_eval_live_report.md`).
+- Full-stack browser E2E: **14/14 passed** (auth, Admin BFF, approvals, reject compensation, knowledge, leads, eval, axe accessibility).
 
 ```bash
 uv run ruff check src tests eval mcp_server

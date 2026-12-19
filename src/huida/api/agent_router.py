@@ -51,6 +51,30 @@ def _require_trusted_caller(
     return trusted_internal, trusted_admin
 
 
+def _require_internal_caller(
+    *,
+    x_internal_token: str | None,
+    x_admin_key: str | None,
+    authorization: str | None,
+    settings: Settings,
+) -> None:
+    """内部接口 Fail-Closed 鉴权：内部签名优先，其次管理员 Key；均未配置时直接 503。"""
+    expected_internal = (settings.internal_api_token or "").strip()
+    if expected_internal:
+        if not is_trusted_internal_request(x_internal_token, settings):
+            raise HTTPException(status_code=401, detail="缺少或无效的内部服务签名令牌")
+        return
+    if (settings.admin_api_key or "").strip():
+        if not is_admin_request(
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            settings=settings,
+        ):
+            raise HTTPException(status_code=401, detail="缺少或无效的管理员 API Key")
+        return
+    raise HTTPException(status_code=503, detail="未配置内部服务签名令牌，已拒绝内部请求")
+
+
 def resolve_allowed_departments(
     *,
     body_departments: list[str] | None,
@@ -110,7 +134,7 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             settings=settings,
         )
         if not (trusted_internal or trusted_admin):
-            enforce_public_quota(request, kind="chat")
+            await enforce_public_quota(request, kind="chat")
         allowed_depts = resolve_allowed_departments(
             body_departments=body.allowed_departments,
             header_departments=x_allowed_departments,
@@ -193,19 +217,12 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
     ) -> dict[str, Any]:
         """内部签名接口：由 Java 在审批短事务提交后回调，以 Command(resume) 恢复 LangGraph 线程。"""
         settings = get_settings()
-        expected_internal = (settings.internal_api_token or "").strip()
-        if expected_internal:
-            if not is_trusted_internal_request(x_internal_token, settings):
-                raise HTTPException(status_code=401, detail="缺少或无效的内部服务签名令牌")
-        elif (settings.admin_api_key or "").strip():
-            if not is_admin_request(
-                x_admin_key=x_admin_key,
-                authorization=authorization,
-                settings=settings,
-            ):
-                raise HTTPException(status_code=401, detail="缺少或无效的管理员 API Key")
-        else:
-            raise HTTPException(status_code=503, detail="未配置内部服务签名令牌，已拒绝恢复请求")
+        _require_internal_caller(
+            x_internal_token=x_internal_token,
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            settings=settings,
+        )
 
         svc = service_getter()
         return await svc.resume_approval(
@@ -215,5 +232,31 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             comment=body.comment,
             approval_id=body.approval_id,
         )
+
+    @router.get("/internal/v1/agent/threads/{thread_id}")
+    async def internal_agent_thread_status(
+        thread_id: str,
+        x_internal_token: Annotated[str | None, Header()] = None,
+        x_user_id: Annotated[str | None, Header()] = None,
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        """内部签名接口：供 Java 代发起人查询线程审批终态与最终恢复答复。"""
+        settings = get_settings()
+        _require_internal_caller(
+            x_internal_token=x_internal_token,
+            x_admin_key=x_admin_key,
+            authorization=authorization,
+            settings=settings,
+        )
+        requester = (x_user_id or "").strip()
+        if not requester:
+            raise HTTPException(status_code=401, detail="缺少 X-User-Id，无法校验线程归属")
+        result = await service_getter().get_thread_status(thread_id=thread_id, user_id=requester)
+        if result.get("status") == "forbidden":
+            raise HTTPException(status_code=403, detail="无权访问其他用户的会话线程")
+        if result.get("status") == "not_found":
+            raise HTTPException(status_code=404, detail="会话线程不存在")
+        return result
 
     return router

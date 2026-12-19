@@ -1,0 +1,15 @@
+# Huida 最小抓取示例（内网 Prometheus）
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: huida-gateway
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["gateway:8090"]
+
+  - job_name: huida-ai-engine
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["api:8000"]

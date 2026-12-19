@@ -6,11 +6,19 @@
 {$KB_DOMAIN:kb.owenyuan.dev} {
 	encode zstd gzip
 
-	reverse_proxy web:80 {
-		# SSE 长连接必须关闭代理缓冲
-		flush_interval -1
-		header_up X-Real-IP {remote_host}
-		header_up X-Forwarded-For {remote_host}
+	# P0 安全红线：边缘层阻断 /internal/*（含 /rag-api、/gateway-api 前缀），只允许容器内网直连
+	@internal path_regexp internal (?i)^/(?:(?:rag-api|gateway-api)/)?(?:internal|actuator|metrics)(?:/.*)?$
+	handle @internal {
+		respond "Forbidden" 403
+	}
+
+	handle {
+		reverse_proxy web:80 {
+			# SSE 长连接必须关闭代理缓冲
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_up X-Forwarded-For {remote_host}
+		}
 	}
 
 	header {

@@ -16,7 +16,12 @@ The public documentation site is the primary entry point and defaults to English
 | [Embedded integration guide](./embedded-integration-guide.md) | — | ✅ | Widget, uni-app, WeCom, Douyin, e-commerce channels |
 | [Tech stack & architecture](./tech-stack-architecture.md) | — | ✅ | Design rationale and thesis mapping |
 | [Project roadmap](./PROJECT-ROADMAP.md) | — | ✅ | Delivery phases and milestones |
-| [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning |
+| [Open-source benchmark & v2.1 roadmap](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | [zh-CN](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | OSS comparison, P0/P1 code audit, and v2.1 slices |
+| [v2.1 delivery & development plan](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 task order, dependencies, acceptance gates, and quarterly hardening |
+| [v2.1 release notes](./RELEASE-NOTES-v2.1.0.md) | — | ✅ | Release highlights, upgrade notes, verification evidence, rollback |
+| [Open-source release checklist](./OPEN-SOURCE-RELEASE-CHECKLIST.md) | — | ✅ | Template metadata, dead dependencies, sensitive scan results |
+| [Operations runbooks](./runbooks/) | — | ✅ | Backup/restore, certificate rotation, provider switch, capacity planning |
+| [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning, Docling/load baselines |
 
 ## Language policy
 

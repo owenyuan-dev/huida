@@ -2,20 +2,28 @@
 # Huida（慧答）v2 Java 企业业务治理核心多阶段非 root 生产镜像
 # Spring Boot 3.4 WebFlux + HikariCP JDBC + Reactive Redis Lua
 # ============================================================
-ARG MAVEN_IMAGE=docker.1ms.run/library/maven:3.9-eclipse-temurin-21-alpine
-ARG JRE_IMAGE=docker.1ms.run/library/eclipse-temurin:21-jre-alpine
+ARG MAVEN_IMAGE=maven:3.9-eclipse-temurin-21-alpine@sha256:308cba8b638ed7e4658cea3f8399066219466211c805f6d5728c3c9c7614661b
+ARG JRE_IMAGE=eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bccc2d73b4eb9221ae8f714ae958313c4ce70
 
 FROM ${MAVEN_IMAGE} AS builder
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+RUN set -eux; \
+    ok=0; \
+    for i in 1 2 3 4 5; do \
+      if mvn -B -q -Dmaven.wagon.http.retryHandler.count=5 dependency:go-offline; then ok=1; break; fi; \
+      echo "Maven dependency resolution failed (attempt $i), retrying"; \
+      sleep $((i * 10)); \
+    done; \
+    [ "$ok" = "1" ]
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q -Dmaven.wagon.http.retryHandler.count=5 package -DskipTests
 
 FROM ${JRE_IMAGE} AS runtime
 WORKDIR /app
 
-RUN apk add --no-cache curl \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache curl \
     && addgroup -S -g 10001 huida \
     && adduser -S -u 10001 -G huida huida
 

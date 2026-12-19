@@ -33,7 +33,7 @@ def build_chat_router() -> APIRouter:
 
     # ---------- 问答接口（同步 + SSE 流式）----------
     @router.post("/api/v1/chat")
-    def chat_sync(
+    async def chat_sync(
         request: Request,
         body: ChatRequest,
         x_widget_key: Annotated[str | None, Header()] = None,
@@ -51,7 +51,7 @@ def build_chat_router() -> APIRouter:
             settings=settings,
         )
         if not trusted_request:
-            enforce_public_quota(request, kind="chat")
+            await enforce_public_quota(request, kind="chat")
         effective_kb_ids = resolve_effective_kb_ids(
             body.kb_ids,
             x_admin_key=x_admin_key,
@@ -75,7 +75,8 @@ def build_chat_router() -> APIRouter:
             x_admin_key=x_admin_key,
             authorization=authorization,
         )
-        return state.chat.answer(
+        return await run_in_threadpool(
+            state.chat.answer,
             question=body.question,
             kb_ids=effective_kb_ids,
             retrieval_mode=body.retrieval_mode,
@@ -199,11 +200,7 @@ def build_chat_router() -> APIRouter:
             "default_kb_ids": default_kb_ids,
             "public_kb_ids": pinned,
             "supports_contact_form": True,
-            "suggested_questions": [
-                "智检通系统对服务器内存和数据库有什么要求？",
-                "运营角色和客服角色的权限有什么区别？",
-                "可信人工智能白皮书提出了哪五项核心特征？",
-            ],
+            "suggested_questions": s.suggested_questions(),
             "supports_sse": True,
             "supports_sync_fallback": True,
             "auth_required": bool(s.widget_api_key),

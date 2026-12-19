@@ -49,6 +49,19 @@ public class AgentProxyController {
         this.rateLimiter = rateLimiter;
     }
 
+    @GetMapping("/threads/{threadId}")
+    public Mono<Map<String, Object>> getAgentThread(
+            @PathVariable String threadId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+    ) {
+        JwtService.UserPrincipal user = requireUser(authHeader);
+        String prefix = "u:" + user.username() + ":";
+        if (threadId == null || !threadId.startsWith(prefix)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "无权访问其他用户的会话线程");
+        }
+        return pythonAiClient.getAgentThread(threadId, user);
+    }
+
     @PostMapping(value = "/stream", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public Flux<DataBuffer> streamAgent(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader,
@@ -70,6 +83,12 @@ public class AgentProxyController {
                 .then(pythonAiClient.fetchAllKbs())
                 .flatMapMany(allKbs -> {
                     List<Long> authorizedKbIds = RagProxyController.computeAuthorizedKbIds(allKbs, user, requestedKbIds);
+                    if (authorizedKbIds.isEmpty()) {
+                        // 禁止把空 kb_ids 下推给 Python 检索：空集合可能被解释为“不过滤”，
+                        // 也可能因 Admin Key 失效而静默检索不到任何内容。此处 Fail-Closed 明确拒绝。
+                        return Flux.error(new ResponseStatusException(
+                                HttpStatus.FORBIDDEN, "当前角色无权访问所选知识库"));
+                    }
                     Map<String, Object> enriched = new HashMap<>(body);
                     enriched.put("kb_ids", authorizedKbIds);
                     enriched.put("thread_id", scopedThreadId);

@@ -20,7 +20,7 @@ features:
   - title: Single-Enterprise Private Security
     details: Zero SaaS multi-tenancy bloat. Enforce department RBAC + L1/L2/L3 document security-level SQL pre-filtering and one-click local vLLM/Ollama air-gapped inference.
   - title: Dual-Backend Separation (Java + Python)
-    details: Spring Boot 3.4 WebFlux owns JWT/RBAC, Reactive Redis Lua rate limiting, audit logs, and SELECT FOR UPDATE refund locks; Python FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
+    details: Spring Boot 4.0 WebFlux owns JWT/RBAC, Reactive Redis Lua rate limiting, audit logs, and SELECT FOR UPDATE refund locks; Python FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
   - title: Embeddable Ecosystem
     details: Vue 3 Admin Copilot & Approval Workbench, single-file Shadow DOM UMD widget with DOMPurify XSS protection, and huida-cli batch ingestion tool.
 ---

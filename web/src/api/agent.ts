@@ -7,6 +7,9 @@
 import type { CitationItem } from './rag';
 import { getGatewayAuthHeader, parseErrorDetail } from '@/lib/http';
 import { consumeSse } from '@/lib/sse';
+import type { components } from './openapi';
+
+type ApiAgentStreamRequest = components['schemas']['AgentStreamRequest'];
 
 const GATEWAY_BASE = '/gateway-api/api/gateway';
 const RAG_DIRECT_BASE = '/rag-api/api/v1';
@@ -87,6 +90,19 @@ export interface AgentStreamCallbacks {
     latency_ms: number;
   }) => void;
   onError?: (data: { code?: string; message: string }) => void;
+}
+
+export interface AgentThreadStatusResponse {
+  ok: boolean;
+  thread_id: string;
+  status: 'awaiting_approval' | 'completed' | 'running' | 'not_found' | 'forbidden';
+  intent?: string;
+  approval_id?: string | null;
+  approval_decision?: 'approved' | 'rejected' | null;
+  approval_reviewer?: string;
+  approval_comment?: string;
+  final_answer?: string;
+  message?: string;
 }
 
 export interface ApprovalTaskItem {
@@ -230,6 +246,22 @@ export async function fetchGatewayMe(): Promise<GatewayUserProfile> {
   return profile;
 }
 
+export async function getAgentThreadStatus(threadId: string): Promise<AgentThreadStatusResponse | null> {
+  const jwt = getGatewayToken();
+  if (!jwt || !threadId) return null;
+  const resp = await fetch(`${GATEWAY_BASE}/agent/threads/${encodeURIComponent(threadId)}`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+  if (resp.status === 404) {
+    return { ok: false, thread_id: threadId, status: 'not_found' };
+  }
+  if (!resp.ok) {
+    handleUnauthorized(resp);
+    throw new Error(await parseErrorDetail(resp));
+  }
+  return (await resp.json()) as AgentThreadStatusResponse;
+}
+
 export async function listApprovals(
   status?: string,
   limit = 50,
@@ -279,11 +311,8 @@ export async function retryResumeApproval(approvalId: string): Promise<ApprovalR
   return (await resp.json()) as ApprovalResolveResponse;
 }
 
-export interface AgentStreamRequestPayload {
-  query: string;
-  thread_id?: string;
-  kb_ids?: number[] | null;
-}
+export type AgentStreamRequestPayload = Partial<ApiAgentStreamRequest> &
+  Pick<ApiAgentStreamRequest, 'query'>;
 
 export async function streamAgentCopilot(
   payload: AgentStreamRequestPayload,

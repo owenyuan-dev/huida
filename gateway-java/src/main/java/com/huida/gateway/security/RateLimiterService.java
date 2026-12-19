@@ -1,6 +1,7 @@
 package com.huida.gateway.security;
 
 import com.huida.gateway.config.GatewayProperties;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
@@ -35,24 +36,35 @@ public class RateLimiterService {
     private final ReactiveStringRedisTemplate redisTemplate;
     private final DefaultRedisScript<List> tokenBucketScript;
     private final ConcurrentHashMap<String, Deque<Long>> fallbackWindows = new ConcurrentHashMap<>();
+    private final MeterRegistry meterRegistry;
 
     @Autowired
     public RateLimiterService(
             GatewayProperties properties,
-            ObjectProvider<ReactiveStringRedisTemplate> redisTemplateProvider
+            ObjectProvider<ReactiveStringRedisTemplate> redisTemplateProvider,
+            MeterRegistry meterRegistry
     ) {
-        this(properties, redisTemplateProvider != null ? redisTemplateProvider.getIfAvailable() : null);
+        this(properties, redisTemplateProvider != null ? redisTemplateProvider.getIfAvailable() : null, meterRegistry);
     }
 
     public RateLimiterService(GatewayProperties properties) {
-        this(properties, (ReactiveStringRedisTemplate) null);
+        this(properties, (ReactiveStringRedisTemplate) null, null);
     }
 
     public RateLimiterService(GatewayProperties properties, ReactiveStringRedisTemplate redisTemplate) {
+        this(properties, redisTemplate, null);
+    }
+
+    public RateLimiterService(
+            GatewayProperties properties,
+            ReactiveStringRedisTemplate redisTemplate,
+            MeterRegistry meterRegistry
+    ) {
         this.maxRequestsPerMinute = Math.max(1, properties.getRateLimit().getRequestsPerMinute());
         this.burstCapacity = Math.max(1, properties.getRateLimit().getBurstCapacity());
         this.redisEnabled = properties.getRateLimit().isRedisEnabled();
         this.redisTemplate = redisTemplate;
+        this.meterRegistry = meterRegistry;
 
         DefaultRedisScript<List> script = new DefaultRedisScript<>();
         script.setLocation(new ClassPathResource("lua/token_bucket.lua"));
@@ -68,10 +80,10 @@ public class RateLimiterService {
         String safeSubject = (subject == null || subject.isBlank()) ? "anonymous" : subject;
 
         if (!redisEnabled || redisTemplate == null) {
-            return Mono.fromSupplier(() -> acquireLocal(safeGroup + ":" + safeSubject));
+            return withMetrics(Mono.fromSupplier(() -> acquireLocal(safeGroup + ":" + safeSubject)), safeGroup);
         }
 
-        return Mono.defer(() -> {
+        Mono<RateLimitDecision> redisDecision = Mono.defer(() -> {
             String redisKey = "huida:rl:" + safeGroup + ":" + safeSubject;
             double refillPerSec = maxRequestsPerMinute / 60.0d;
             long ttlMs = Math.max(60_000L, (long) Math.ceil((burstCapacity / Math.max(refillPerSec, 0.01d)) * 2000.0d));
@@ -95,6 +107,15 @@ public class RateLimiterService {
                                 ex.getClass().getSimpleName(), redisKey);
                         return Mono.just(acquireLocal(safeGroup + ":" + safeSubject));
                     });
+        });
+        return withMetrics(redisDecision, safeGroup);
+    }
+
+    private Mono<RateLimitDecision> withMetrics(Mono<RateLimitDecision> decision, String routeGroup) {
+        return decision.doOnNext(result -> {
+            if (!result.allowed() && meterRegistry != null) {
+                meterRegistry.counter("huida.rate_limit.rejections", "route", routeGroup).increment();
+            }
         });
     }
 

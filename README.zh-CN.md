@@ -2,11 +2,17 @@
 
 > English: [README.md](./README.md) · Docs: https://owenyuan-dev.github.io/huida/
 
-> **核心技术栈**：`Java 17/21 + Spring Boot 3.4 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
+> **核心技术栈**：`Java 17/21 + Spring Boot 4.0 WebFlux (业务安全治理 & 唯一写源)` · `Python 3.12 + FastAPI + LangGraph (纯 AI 引擎)` · `ParadeDB (PostgreSQL 18 + pgvector HNSW + Jieba BM25)` · `Redis 7 (Reactive Lua 令牌桶)` · `FastMCP (Streamable HTTP)` · `Vue 3.5 + Naive UI` · `Shadow DOM <script> 挂件` · `uni-app (H5/小程序/App/鸿蒙)` · `VitePress`
 
 **一句话定位**：面向中大型企业内网私有化部署的 **一企一实例 AI 业务副驾驶**——以 **Java WebFlux 独占业务写事务与权限治理、Python FastAPI 专注 Hybrid RAG / Safe Text2SQL / LangGraph HITL 编排** 的双后端解耦架构，支持开发期云端大模型与内网 **vLLM / Ollama (`local_openai`)** 零代码离线切换，并通过一行 `<script>` / `uni-app` 插件嵌入任意业务系统。
 
 ---
+
+## 语言范围（v2 明确决策）
+
+- **管理后台 v2 为中文单语**：不新增业务页面英文翻译，不维护双语文案矩阵。
+- 保留 Naive UI `locale` / `dateLocale` 基础设施，便于未来版本按需扩展。
+- 面向公网挂件与多端 SDK 的英文能力仍保留，但不等于后台全量 i18n。
 
 ## 快速导航
 
@@ -36,7 +42,7 @@ flowchart LR
   end
 
   subgraph Core["双后端职责物理隔离（X-Internal-Token 零信任验签）"]
-    JAVA["gateway-java/ (:8090)<br/>Spring Boot 3.4 WebFlux<br/>JWT/RBAC + Reactive Lua 限流<br/>业务表唯一写源 + FOR UPDATE 悲观锁"]
+    JAVA["gateway-java/ (:8090)<br/>Spring Boot 4.0 WebFlux<br/>JWT/RBAC + Reactive Lua 限流<br/>业务表唯一写源 + FOR UPDATE 悲观锁"]
     PY["src/huida/ (:8000)<br/>Python 3.12 + FastAPI<br/>Hybrid RAG (密级 ACL 前置过滤)<br/>Safe Text2SQL + LangGraph HITL"]
     MCP["mcp_server/ (:8020)<br/>异步 FastMCP<br/>仅经 httpx 调 Java /internal/v1/*"]
   end
@@ -95,8 +101,8 @@ flowchart LR
 
 | 验证维度 | 命令 / 场景 | 实测结果 |
 | :--- | :--- | :--- |
-| **Python AI 引擎单测** | `uv run pytest --cov=huida` + `uv run ruff check` | **106 passed / 行覆盖率 66%**（覆盖密级 ACL、SQL 注入攻防、HITL 恢复、断连止损、跨服务契约与双模式评测） |
-| **Java 治理与并发锁单测** | `mvn -f gateway-java/pom.xml test`（JDK 17） | **15 passed**（含 8 线程并发退款悲观锁仅 1 次成功、Reactive Lua 限流、审批补偿与越权拦截） |
+| **Python AI 引擎单测** | `uv run pytest --cov=huida` + `uv run ruff check` | **153 passed / 行覆盖率 67.66%**（覆盖密级 ACL、SQL 注入攻防、HITL 恢复、断连止损、Token 流、Stub RAG E2E、指标与离线 OCR 契约） |
+| **Java 治理与并发锁单测** | `mvn -f gateway-java/pom.xml test`（JDK 17/21） | **29 passed**（含并发退款悲观锁、Reactive Lua 限流与指标、审批补偿、线程归属与 Prometheus 端点） |
 | **ParadeDB `EXPLAIN` 实测** | 真库 `EXPLAIN (ANALYZE, BUFFERS)`（`huida-pg :5433`） | 部门+状态查询命中 `idx_orders_dept_status` **`0.129 ms`**；退款悲观锁命中 `LockRows -> Index Scan (orders_order_no_key)` **`0.110 ms`** 单行锁 |
 | **多端构建与文档站** | `web/` + `packages/{widget,cli}` + `docs-site/` | 全部 TypeScript 校验与构建通过，VitePress 零死链 |
 | **AI 工程治理体检** | `node scripts/ai-hooks/doctor.mjs` | **9 pass / 0 fail**（干净克隆可能含 1 个 Hooks 未接线提醒，运行 `ai:setup-adapters` 后消除） |
@@ -115,7 +121,9 @@ flowchart LR
 | 模式 | 覆盖场景 | 意图/工具准确率 | SQL 攻击拦截率 | 跨部门/越密级泄漏 | HITL 准确率 | 报告位置 |
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **`mock`（CI 门禁）** | 6 `rag_acl` + 8 `analytics_sql` + 6 `ops_mcp` + 5 `hybrid_hitl` + 5 `security_adversarial` | **100.0%** | **100.0%** | **0** | **100.0%** | [agent_eval_report.md](./eval/results/agent_eval_report.md) |
-| **`live`（真双后端）** | 直连 Java `:8090` → Python `:8000` → ParadeDB + 真实 LLM 全链路 | 按实跑动态生成 | 目标 100% | 目标 0 | 按实跑动态生成 | `eval/results/agent_eval_live_report.md` |
+| **`live`（真双后端）** | 直连 Java `:8090` → Python `:8000` → ParadeDB + 真实 DeepSeek LLM | **100.0%** | **100.0%** | **0** | **100.0%** | [agent_eval_live_report.md](./eval/results/agent_eval_live_report.md) |
+
+> Live 实测上下文：真实 ParadeDB + Java 退款/审批事务 + Python LangGraph + 真实 `deepseek/deepseek-chat`；Embedding/Rerank 在无外部 Key 环境使用确定性 Stub，并在报告中如实标注。P50 `1388 ms` / P95 `2520 ms`。
 
 ---
 
@@ -123,7 +131,7 @@ flowchart LR
 
 | 路径 | 端口 | 技术栈与职责 |
 | :--- | :---: | :--- |
-| `gateway-java/` | `8090` | Java 17/21 + Spring Boot 3.4 WebFlux：RBAC/JWT、Reactive Lua 限流、退款悲观锁、审批编排、零缓冲 SSE 透传 |
+| `gateway-java/` | `8090` | Java 17/21 + Spring Boot 4.0 WebFlux：RBAC/JWT、Reactive Lua 限流、退款悲观锁、审批编排、零缓冲 SSE 透传 |
 | `src/huida/` | `8000` | Python 3.12 (`uv`) + FastAPI：Hybrid RAG + 密级 ACL、Safe Text2SQL、LangGraph HITL、`local_openai` 私有化路由 |
 | `mcp_server/` | `8020` | 独立异步 FastMCP（Streamable HTTP）：经 `httpx` 桥接 Java `/internal/v1/*` |
 | `web/` | `8088` | Vue 3.5 + Naive UI 管理后台、文档密级管理、Agent 副驾驶与人工审批工作台 |

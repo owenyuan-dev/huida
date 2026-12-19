@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from functools import lru_cache
 from typing import Literal
@@ -10,7 +11,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 logger = logging.getLogger(__name__)
 
-ProviderName = Literal["volcengine", "dashscope", "zhipu", "deepseek", "local_openai"]
+ProviderName = Literal["volcengine", "dashscope", "zhipu", "deepseek", "local_openai", "stub"]
 
 
 class Settings(BaseSettings):
@@ -45,6 +46,8 @@ class Settings(BaseSettings):
     embedding_provider: ProviderName = "dashscope"
     rerank_provider: ProviderName = "dashscope"
     ocr_provider: ProviderName = "dashscope"
+    # 离线 OCR 扩展点：cloud = 云端多模态；docling = 本地 Docling 适配器（需单独安装）
+    ocr_engine: Literal["cloud", "docling"] = "cloud"
     judge_provider: ProviderName = "dashscope"
 
     # 火山方舟 Agent Plan（订阅包月：LLM / 异源裁判 / 多模态 Embedding / 视觉 OCR 均已实测 200 OK）
@@ -101,6 +104,8 @@ class Settings(BaseSettings):
     widget_welcome: str = "您好！我是企业知识库智能助手，可为您精准解答制度、产品手册与技术问题（附原文页码溯源）。"
     widget_api_key: str = ""
     admin_api_key: str = ""
+    # 挂件推荐问题：支持 JSON 数组或 `|` 分隔字符串，留空则不展示推荐问题
+    widget_suggested_questions: str = ""
 
     # 公网嵌入式客服：服务端固定公开知识库，忽略前端传入的 kb_ids
     public_widget_kb_ids: str = ""
@@ -182,6 +187,20 @@ class Settings(BaseSettings):
                 ids.append(int(item))
         return ids
 
+    def suggested_questions(self) -> list[str]:
+        """解析配置驱动的挂件推荐问题，移除任何硬编码演示语料。"""
+        raw = (self.widget_suggested_questions or "").strip()
+        if not raw:
+            return []
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+        return [item.strip() for item in raw.replace("\n", "|").split("|") if item.strip()]
+
     def public_kb_ids(self, language: str | None = None) -> list[int]:
         """按语言优先返回公开知识库；未配置语言分库时回退到合并列表。"""
         if language == "zh":
@@ -216,6 +235,10 @@ class Settings(BaseSettings):
 
     def resolve_provider(self, preferred: ProviderName, capability: str) -> ProviderName:
         """按已配置的 API Key / 内网地址解析实际可用 Provider，支持云端与内网 vLLM/Ollama 平滑切换。"""
+        if preferred == "stub":
+            if self.app_env == "production":
+                raise RuntimeError("stub provider 禁止在生产环境启用")
+            return "stub"
         if preferred == "local_openai" and self.local_openai_base_url.strip():
             if capability == "rerank" and not self.local_openai_rerank_url.strip():
                 # 内网未单独部署 Rerank 端点时自动回退可用云端或继续使用 local_openai_base_url
@@ -259,6 +282,8 @@ class Settings(BaseSettings):
         """返回 (api_key, base_url, model_name)。"""
         target = provider or (self.judge_provider if for_judge else self.llm_provider)
         p = self.resolve_provider(target, "judge" if for_judge else "llm")
+        if p == "stub":
+            return "", "", "stub-llm"
         if p == "local_openai":
             model = self.local_openai_judge_model if for_judge else self.local_openai_llm_model
             return self.local_openai_api_key or "local-no-key", self.local_openai_base_url.rstrip("/"), model
@@ -275,6 +300,8 @@ class Settings(BaseSettings):
     def get_embedding_config(self, provider: ProviderName | None = None) -> tuple[str, str, str]:
         """返回 (api_key, base_url, model_name)。"""
         p = self.resolve_provider(provider or self.embedding_provider, "embedding")
+        if p == "stub":
+            return "", "", "stub-hash-embedding"
         if p == "local_openai":
             return (
                 self.local_openai_api_key or "local-no-key",
@@ -290,6 +317,8 @@ class Settings(BaseSettings):
     def get_rerank_config(self, provider: ProviderName | None = None) -> tuple[str, str, str, ProviderName]:
         """返回 (api_key, rerank_url, model_name, resolved_provider)。"""
         p = self.resolve_provider(provider or self.rerank_provider, "rerank")
+        if p == "stub":
+            return "", "", "stub-lexical-rerank", p
         if p == "local_openai":
             url = self.local_openai_rerank_url.strip() or f"{self.local_openai_base_url.rstrip('/')}/rerank"
             return self.local_openai_api_key or "local-no-key", url, self.local_openai_rerank_model, p
@@ -300,6 +329,8 @@ class Settings(BaseSettings):
     def get_ocr_config(self, provider: ProviderName | None = None) -> tuple[str, str, str]:
         """返回 (api_key, base_url, model_name)。"""
         p = self.resolve_provider(provider or self.ocr_provider, "ocr")
+        if p == "stub":
+            return "", "", "stub-no-ocr"
         if p == "local_openai":
             return (
                 self.local_openai_api_key or "local-no-key",

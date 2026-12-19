@@ -16,7 +16,13 @@
 | [全端嵌入与客服对接指南](./embedded-integration-guide.md) | — | ✅ | 挂件、uni-app、企微、抖音、电商 |
 | [技术选型与架构设计](./tech-stack-architecture.md) | — | ✅ | 设计论证与论文映射 |
 | [项目路线图](./PROJECT-ROADMAP.md) | — | ✅ | 阶段与里程碑 |
-| [笔记](./notes/) | — | ✅ | 演示脚本、SQL/EXPLAIN 调优 |
+| [开源对标与 v2.1 标杆路线图](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | [English](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | 开源架构对比、P0/P1 源码审计与 v2.1 切片规划 |
+| [v2.1 交付与开发计划](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 P0/P1 任务顺序、依赖、验收门禁与季度加固 |
+| [v2.1 Release Notes](./RELEASE-NOTES-v2.1.0.md) | — | ✅ | 版本说明、升级注意、验证证据与回滚步骤 |
+| [API 版本化与弃用策略](./API-VERSIONING.zh-CN.md) | — | ✅ | `/api/v1` 稳定承诺、Deprecation/Sunset 响应头与 90 天窗口 |
+| [开源发布检查清单](./OPEN-SOURCE-RELEASE-CHECKLIST.md) | — | ✅ | 模板元信息、死依赖与敏感信息检查结果 |
+| [运维手册](./runbooks/) | — | ✅ | 备份恢复、证书轮换、Provider 切换、容量规划 |
+| [笔记](./notes/) | — | ✅ | 演示脚本、SQL/EXPLAIN 调优、Docling/压测基线 |
 
 ## 语言约定
 

@@ -186,6 +186,9 @@
                   <n-tag v-if="msg.approvalResolved" size="tiny" type="success">
                     已完成审批：{{ msg.approvalResolved }}
                   </n-tag>
+                  <span v-else class="text-xs text-gray-500">
+                    等待主管审批后自动回显最终答复（每 3 秒轮询）
+                  </span>
                 </div>
               </div>
 
@@ -345,6 +348,7 @@
   import { listKbs, type CitationItem, type KnowledgeBaseItem } from '@/api/rag';
   import { useUserStore } from '@/store/modules/user';
   import {
+    getAgentThreadStatus,
     getStoredGatewayProfile,
     loginGateway,
     resolveApproval,
@@ -365,6 +369,7 @@
     sqlResult: AgentSqlResultEvent | null;
     approval: AgentApprovalRequiredEvent | null;
     approvalResolved: string;
+    approvalFinalApplied: boolean;
     latencyMs: number | null;
   }
 
@@ -404,6 +409,7 @@
   let chartInstance: echarts.ECharts | null = null;
   let chartResizeObserver: ResizeObserver | null = null;
   let activeAbort: AbortController | null = null;
+  let approvalPollTimer: number | null = null;
 
   const kbOptions = computed(() => {
     const allowed = profile.value?.allowed_departments;
@@ -556,6 +562,65 @@
     handleSend();
   }
 
+  function stopApprovalPolling() {
+    if (approvalPollTimer != null) {
+      window.clearTimeout(approvalPollTimer);
+      approvalPollTimer = null;
+    }
+  }
+
+  function applyThreadFinalAnswer(msg: CopilotMessage, status: Awaited<ReturnType<typeof getAgentThreadStatus>>) {
+    if (!status) return;
+    if (status.approval_decision === 'approved') {
+      msg.approvalResolved = '已批准';
+    } else if (status.approval_decision === 'rejected') {
+      msg.approvalResolved = '已驳回';
+    } else if (status.status === 'completed') {
+      msg.approvalResolved = '已处理';
+    }
+    const answer = status.final_answer || '';
+    if (answer && !msg.approvalFinalApplied && !msg.content.includes(answer)) {
+      msg.content = msg.content ? `${msg.content}\n\n${answer}` : answer;
+      msg.approvalFinalApplied = true;
+    }
+    if (status.status === 'completed') {
+      msg.streaming = false;
+      msg.statusLabel = '';
+      scrollBottom();
+    }
+  }
+
+  function startApprovalPolling(msg: CopilotMessage) {
+    stopApprovalPolling();
+    const thread = msg.approval?.thread_id || threadId.value;
+    if (!thread || !getStoredGatewayProfile()) return;
+    let attempts = 0;
+
+    const tick = async () => {
+      attempts += 1;
+      try {
+        const status = await getAgentThreadStatus(thread);
+        if (status) {
+          applyThreadFinalAnswer(msg, status);
+          if (status.status === 'completed' || status.status === 'forbidden') {
+            stopApprovalPolling();
+            return;
+          }
+          msg.statusLabel = '等待主管审批，结果将自动回显...';
+        }
+      } catch {
+        // 轮询失败保持静默，下一轮继续；不覆盖当前回答
+      }
+      if (attempts >= 100) {
+        stopApprovalPolling();
+        return;
+      }
+      approvalPollTimer = window.setTimeout(tick, 3000);
+    };
+
+    approvalPollTimer = window.setTimeout(tick, 1500);
+  }
+
   function abortStream() {
     if (activeAbort) {
       activeAbort.abort();
@@ -566,6 +631,7 @@
 
   function resetThread() {
     abortStream();
+    stopApprovalPolling();
     messages.value = [];
     inspectedMsg.value = null;
     threadId.value = '';
@@ -626,6 +692,7 @@
       sqlResult: null,
       approval: null,
       approvalResolved: '',
+      approvalFinalApplied: false,
       latencyMs: null,
     });
 
@@ -640,6 +707,7 @@
       sqlResult: null,
       approval: null,
       approvalResolved: '',
+      approvalFinalApplied: false,
       latencyMs: null,
     });
     messages.value.push(assistantMsg);
@@ -680,6 +748,7 @@
           onApprovalRequired: (data) => {
             assistantMsg.approval = data;
             if (data.thread_id) threadId.value = data.thread_id;
+            startApprovalPolling(assistantMsg);
           },
           onDelta: (chunk) => {
             assistantMsg.content += chunk;
@@ -689,7 +758,12 @@
             if (data.thread_id) threadId.value = data.thread_id;
             assistantMsg.latencyMs = data.latency_ms;
             assistantMsg.streaming = false;
-            assistantMsg.statusLabel = '';
+            if (data.awaiting_approval) {
+              assistantMsg.statusLabel = '等待主管审批，结果将自动回显...';
+              startApprovalPolling(assistantMsg);
+            } else {
+              assistantMsg.statusLabel = '';
+            }
           },
           onError: (data) => {
             lastError.value = data.message;
@@ -738,7 +812,9 @@
           msg.approvalResolved = decision === 'approved' ? '已批准' : '已驳回';
           if (res.agent_resume?.final_answer) {
             msg.content += `\n\n${res.agent_resume.final_answer}`;
+            msg.approvalFinalApplied = true;
           }
+          startApprovalPolling(msg);
           message.success(`审批单 #${approvalId} 已${msg.approvalResolved}`);
         } catch (err: unknown) {
           message.error(err instanceof Error ? err.message : '审批提交失败');
@@ -768,6 +844,7 @@
 
   onBeforeUnmount(() => {
     abortStream();
+    stopApprovalPolling();
     disposeChart();
   });
 </script>

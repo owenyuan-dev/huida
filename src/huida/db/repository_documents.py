@@ -6,27 +6,17 @@ from typing import Any
 
 from pgvector.psycopg import register_vector
 
-from huida.db.repository_common import SCHEMA_SQL_PATH, logger
+from huida.db.migrations import apply_migrations
+from huida.db.repository_common import logger
 
 
 class DocumentsMixin:
     def init_schema(self) -> dict[str, Any]:
-        """初始化核心表、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
-        schema_sql = SCHEMA_SQL_PATH.read_text(encoding="utf-8")
+        """初始化核心表、版本化迁移、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
         with self.pool.connection() as conn:
-            conn.execute(schema_sql)
-            # 兼容既有库平滑迁移大 PDF 进度字段与闭环反馈字段
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS processed_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS ocr_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_path TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS security_level SMALLINT NOT NULL DEFAULT 1;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_url TEXT DEFAULT '';")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_hash ON documents(kb_id, file_hash);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_security ON documents(kb_id, security_level);")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback SMALLINT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback_note TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS resolved_status VARCHAR(24) NOT NULL DEFAULT 'open';")
-            conn.commit()
+            migration_result = apply_migrations(conn)
+            if migration_result["applied"]:
+                logger.info("Applied schema migrations: %s", migration_result["applied"])
             register_vector(conn)
 
             # 探测并初始化 ParadeDB pg_search 中文分词索引
@@ -199,6 +189,42 @@ class DocumentsMixin:
                 (status, page_count, processed_pages, ocr_pages, parsed_markdown, error_message, doc_id),
             )
             conn.commit()
+
+    def get_document_for_retry(self, doc_id: int) -> dict[str, Any] | None:
+        sql = """
+        SELECT id, kb_id, filename, storage_path, parse_engine, chunk_strategy, status
+        FROM documents
+        WHERE id = %s
+        """
+        with self.pool.connection() as conn:
+            row = conn.execute(sql, (doc_id,)).fetchone()
+            return dict(row) if row else None
+
+    def fail_inflight_documents(self, *, reason: str = "服务重启导致解析中断，请重试") -> int:
+        """启动自愈：进程重启后所有 processing/indexing 文档的工作线程已丢失，统一标记失败。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed', error_message = %s
+        WHERE status IN ('processing', 'indexing')
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (reason,))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
+    def fail_stale_documents(self, *, stale_minutes: int = 60) -> int:
+        """运行时兜底：解析状态长时间未推进时标记失败，允许管理员一键重试。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed',
+            error_message = '解析任务超过 %s 分钟未完成，已标记失败，请重试'
+        WHERE status IN ('processing', 'indexing')
+          AND created_at < NOW() - make_interval(mins => %s)
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (stale_minutes, stale_minutes))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
 
     def get_document_status(self, doc_id: int) -> dict[str, Any] | None:
         sql = """
