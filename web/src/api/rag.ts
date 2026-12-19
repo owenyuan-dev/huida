@@ -529,14 +529,14 @@ export async function listContactRequests(params: {
   if (params.status) query.set('status', params.status);
   query.set('limit', String(params.limit ?? 50));
   query.set('offset', String(params.offset ?? 0));
-  return requestJson(`/contact?${query.toString()}`);
+  return adminRequestJson(`/contact?${query.toString()}`);
 }
 
 export async function updateContactRequest(
   id: number,
   status: ContactRequestItem['status'],
 ): Promise<{ item: { id: number; status: string; updated_at: string } }> {
-  return requestJson(`/contact/${id}`, {
+  return adminRequestJson(`/contact/${id}`, {
     method: 'PATCH',
     body: JSON.stringify({ status }),
   });
