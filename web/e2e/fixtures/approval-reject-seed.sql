@@ -1,0 +1,30 @@
+UPDATE orders
+SET previous_status = 'paid',
+    status = 'refund_pending'
+WHERE order_no = 'ORD-20261210-006';
+
+DELETE FROM approval_tasks
+WHERE action_type = 'refund_order'
+  AND target_ref = 'ORD-20261210-006';
+
+INSERT INTO approval_tasks (
+  department_code,
+  thread_id,
+  action_type,
+  target_ref,
+  amount,
+  reason,
+  policy_citation,
+  requester,
+  status
+) VALUES (
+  'ops_dept',
+  'e2e-reject-thread',
+  'refund_order',
+  'ORD-20261210-006',
+  336.00,
+  'Playwright E2E seed: reject path',
+  '售后退款制度（E2E）',
+  'admin',
+  'pending'
+);
