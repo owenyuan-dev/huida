@@ -200,7 +200,10 @@ jobs:
           docker compose logs --tail=200
       - name: Trivy image scan (HIGH/CRITICAL)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest             image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress             huida-api huida-gateway huida-web
+          for image in huida-api huida-gateway huida-web; do
+            echo "Scanning $image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "$image"
+          done
 
       - name: Wait for web health
         run: |
