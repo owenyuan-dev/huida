@@ -1,23 +1,14 @@
 name: Deploy Huida to VPS
 
 on:
+  # 生产部署只允许手动或版本 tag，避免普通 push 直接上线
   push:
-    branches: [main]
-    paths:
-      - 'src/**'
-      - 'web/**'
-      - 'packages/**'
-      - 'Dockerfile.api'
-      - 'pyproject.toml'
-      - 'uv.lock'
-      - 'docker-compose*.yml'
-      - 'deploy/rag-only/**'
-      - '.github/workflows/deploy.yml'
+    tags: ['v*']
   workflow_dispatch:
 
 concurrency:
   group: huida-prod-deploy
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -68,22 +59,23 @@ jobs:
     needs: build
     if: vars.ENABLE_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    environment: production
     steps:
       - uses: actions/checkout@v4
 
       - name: Sync compose files
-        uses: appleboy/scp-action@v1
+        uses: appleboy/scp-action@ff85246acaad7bdce478db94a363cd2bf7c90345
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          source: "docker-compose.images.yml,deploy/rag-only/docker-compose.yml,deploy/rag-only/Caddyfile"
+          source: "docker-compose.images.yml,deploy"
           target: ${{ secrets.DEPLOY_DIR }}
           overwrite: true
 
       - name: SSH deploy
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/ssh-action@0ff4204d59e8e51228ff73bce53f80d53301dee2
         env:
           DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
           COMPOSE_BASE: ${{ secrets.COMPOSE_BASE }}
@@ -91,25 +83,31 @@ jobs:
           HEALTH_URL: ${{ secrets.HEALTH_URL }}
           GHCR_USER: ${{ secrets.GHCR_USER }}
           GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+          IMAGE_TAG: ${{ github.sha }}
         with:
           host: ${{ secrets.SSH_HOST }}
           username: ${{ secrets.SSH_USER }}
           key: ${{ secrets.SSH_KEY }}
           port: ${{ secrets.SSH_PORT }}
-          envs: DEPLOY_DIR,COMPOSE_BASE,ENV_FILE,HEALTH_URL,GHCR_USER,GHCR_TOKEN
+          envs: DEPLOY_DIR,COMPOSE_BASE,ENV_FILE,HEALTH_URL,GHCR_USER,GHCR_TOKEN,IMAGE_TAG
           script: |
             set -euo pipefail
             DEPLOY_DIR="${DEPLOY_DIR:-/opt/huida}"
             COMPOSE_BASE="${COMPOSE_BASE:-deploy/rag-only/docker-compose.yml}"
             ENV_FILE="${ENV_FILE:-deploy/rag-only/.env.prod}"
+            HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8000/api/v1/health}"
+            IMAGE_TAG="${IMAGE_TAG:-latest}"
+            export HUDA_IMAGE_TAG="$IMAGE_TAG"
             cd "$DEPLOY_DIR"
 
             if [ -d .git ]; then
               git pull --ff-only
             fi
 
+            PREV_TAG="$(cat .huida_last_good_sha 2>/dev/null || true)"
+
             command -v docker >/dev/null 2>&1 || { echo "Docker 未安装"; exit 1; }
-            docker info >/dev/null 2>&1 || { echo "lly 没有 docker 权限：sudo usermod -aG docker lly"; exit 1; }
+            docker info >/dev/null 2>&1 || { echo "当前 SSH 用户无 docker 权限，请加入 docker 组"; exit 1; }
             docker compose version >/dev/null 2>&1 || { echo "docker compose 插件未安装"; exit 1; }
 
             if [ -n "${GHCR_TOKEN:-}" ]; then
@@ -118,14 +116,27 @@ jobs:
               echo "GHCR_TOKEN 未设置：只能拉取 public 镜像"
             fi
 
-            docker compose -p huida-prod --env-file "$ENV_FILE" \
-              -f "$COMPOSE_BASE" -f docker-compose.images.yml pull
-            docker compose -p huida-prod --env-file "$ENV_FILE" \
-              -f "$COMPOSE_BASE" -f docker-compose.images.yml up -d --no-build
-            docker compose -p huida-prod --env-file "$ENV_FILE" \
-              -f "$COMPOSE_BASE" -f docker-compose.images.yml ps
+            compose() {
+              docker compose -p huida-prod --env-file "$ENV_FILE" \
+                -f "$COMPOSE_BASE" -f docker-compose.images.yml "$@"
+            }
 
-            docker image prune -f
-            if [ -n "${HEALTH_URL:-}" ]; then
-              curl -fsS "$HEALTH_URL"
+            compose pull
+            compose up -d --no-build
+            compose ps
+
+            if ! curl -fsS "$HEALTH_URL"; then
+              echo "健康检查失败：$HEALTH_URL"
+              if [ -n "$PREV_TAG" ]; then
+                echo "尝试回滚到上一版本：$PREV_TAG"
+                export HUDA_IMAGE_TAG="$PREV_TAG"
+                compose pull
+                compose up -d --no-build
+                curl -fsS "$HEALTH_URL"
+                echo "回滚后健康检查通过"
+              fi
+              exit 1
             fi
+
+            echo "$IMAGE_TAG" > .huida_last_good_sha
+            echo "部署成功：$IMAGE_TAG"
