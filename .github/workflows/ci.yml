@@ -145,3 +145,52 @@ jobs:
           docker run --rm -e KB_DOMAIN=kb.example.com \
             -v "$PWD/infra/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.11-alpine caddy validate --config /etc/caddy/Caddyfile
+
+  e2e-ci:
+    name: Browser E2E (Auth / Admin BFF / Approvals)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Start full stack
+        run: docker compose up -d --build paradedb redis api gateway web
+      - name: Wait for web health
+        run: |
+          for _ in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:8088/rag-api/api/v1/health >/dev/null 2>&1; then exit 0; fi
+            sleep 5
+          done
+          docker compose logs --tail=200
+          exit 1
+      - name: Seed E2E data
+        run: |
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/ci-kb.sql
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-seed.sql
+          docker exec -i huida-pg psql -U huida -d huida < web/e2e/fixtures/approval-reject-seed.sql
+      - name: Install web deps and Chromium
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Run browser smoke
+        working-directory: web
+        env:
+          E2E_BASE_URL: http://127.0.0.1:8088
+        run: pnpm exec playwright test e2e/auth.spec.ts e2e/admin-bff.spec.ts e2e/approval.spec.ts e2e/approval-reject.spec.ts
+      - name: Upload failure diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: huida-playwright-report
+          path: |
+            web/playwright-report
+            web/test-results
+      - name: Stop stack
+        if: always()
+        run: docker compose down -v
