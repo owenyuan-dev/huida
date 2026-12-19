@@ -67,6 +67,8 @@ Include the built script in your HTML:
 | `contactSupport` | `object` | `undefined` | Contact support configuration. See below. |
 | `tagName`     | `string` | `'ai-chat-widget'`                  | Custom element tag name to use.           |
 
+`contactSupport.type` supports `text`, `img`, and `form`. `form` opens an inline contact form and submits the last 10 chat messages together with name, contact, message, page URL, and language to `POST {apiEndpoint}/contact`.
+
 ### Contact Support Configuration
 
 Configure how the "Contact Human" feature behaves.
@@ -75,8 +77,8 @@ Configure how the "Contact Human" feature behaves.
 window.HuidaAiWidget.init({
   // ...
   contactSupport: {
-    type: 'link', // 'link' (open URL) or 'img' (show modal with image)
-    value: 'https://example.com/contact' // URL or Image URL
+    type: 'form', // 'text' | 'img' | 'form'
+    label: '联系我们'
   }
 });
 ```

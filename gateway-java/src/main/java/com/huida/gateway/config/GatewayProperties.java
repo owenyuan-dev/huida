@@ -17,6 +17,8 @@ import java.time.Duration;
 @ConfigurationProperties(prefix = "gateway")
 public class GatewayProperties {
 
+    private String appEnv = System.getenv().getOrDefault("APP_ENV", "development");
+    private boolean demoAccountsEnabled = true;
     private String ragEngineBaseUrl = "http://127.0.0.1:8000";
     private String adminApiKey = "";
     private String internalApiToken = "huida-internal-dev-token-change-in-prod";
@@ -25,18 +27,41 @@ public class GatewayProperties {
     private RateLimitConfig rateLimit = new RateLimitConfig();
 
     @PostConstruct
-    void validateProductionSecrets() {
-        if (!"production".equalsIgnoreCase(System.getenv().getOrDefault("APP_ENV", "development"))) {
+    public void validateProductionSecrets() {
+        if (!isProduction()) {
             return;
         }
         String jwtSecret = jwt.getSecret();
         if (jwtSecret == null || jwtSecret.length() < 32 || jwtSecret.contains("huida-enterprise-gateway-2026")) {
             throw new IllegalStateException("生产环境必须设置至少 32 字符的 GATEWAY_JWT_SECRET");
         }
-        if (internalApiToken == null || internalApiToken.isBlank()
+        if (internalApiToken == null || internalApiToken.length() < 16
                 || internalApiToken.contains("change-in-prod")) {
-            throw new IllegalStateException("生产环境必须设置非默认的 INTERNAL_API_TOKEN");
+            throw new IllegalStateException("生产环境必须设置至少 16 字符的非默认 INTERNAL_API_TOKEN");
         }
+        if (adminApiKey == null || adminApiKey.length() < 16) {
+            throw new IllegalStateException("生产环境必须设置至少 16 字符的 ADMIN_API_KEY，否则无法拉取知识库权限元数据");
+        }
+    }
+
+    public boolean isProduction() {
+        return "production".equalsIgnoreCase(appEnv);
+    }
+
+    public String getAppEnv() {
+        return appEnv;
+    }
+
+    public void setAppEnv(String appEnv) {
+        this.appEnv = appEnv;
+    }
+
+    public boolean isDemoAccountsEnabled() {
+        return demoAccountsEnabled;
+    }
+
+    public void setDemoAccountsEnabled(boolean demoAccountsEnabled) {
+        this.demoAccountsEnabled = demoAccountsEnabled;
     }
 
     public String getRagEngineBaseUrl() {

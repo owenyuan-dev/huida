@@ -62,9 +62,9 @@ export default {
       'Preview layout effects in real time here, more options can be configured in projectSetting.ts',
   },
   footer: {
-    officialWebsite: 'Website',
-    community: 'Community',
-    communication: 'Forum',
-    copyright: 'naive-ui-admin · Made by Ah jung',
+    project: 'Project',
+    docs: 'Docs',
+    feedback: 'Feedback',
+    copyright: 'Huida · Enterprise AI Copilot',
   },
 };

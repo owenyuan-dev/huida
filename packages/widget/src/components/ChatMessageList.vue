@@ -26,7 +26,14 @@
         <div class="sources-title">{{ sourcesTitle }}:</div>
         <ul>
           <li v-for="(source, idx) in msg.sources" :key="idx">
-            {{ source.filename }} ({{ Math.round(source.similarity * 100) }}%)
+            <a
+              v-if="source.url"
+              :href="source.url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >{{ source.filename }}</a>
+            <span v-else>{{ source.filename }}</span>
+            ({{ Math.round(source.similarity * 100) }}%)
           </li>
         </ul>
       </div>
@@ -230,6 +237,11 @@ onMounted(() => {
 
 .sources li {
   margin-bottom: 2px;
+}
+
+.sources a {
+  color: var(--huida-accent, #2563eb);
+  text-decoration: underline;
 }
 
 .loading {

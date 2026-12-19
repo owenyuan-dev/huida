@@ -2,14 +2,23 @@ import { defineStore } from 'pinia';
 import { store } from '@/store';
 import { ACCESS_TOKEN, CURRENT_USER, IS_SCREENLOCKED } from '@/store/mutation-types';
 import { ResultEnum } from '@/enums/httpEnum';
-
-import { getUserInfo as getUserInfoApi, login } from '@/api/system/user';
+import {
+  clearGatewaySession,
+  fetchGatewayMe,
+  getGatewayToken,
+  loginGateway,
+  type GatewayUserProfile,
+} from '@/api/agent';
+import { permissionsForRole, type PermissionOption } from '@/config/permission';
 import { storage } from '@/utils/Storage';
 
 export type UserInfoType = {
-  // TODO: add your own data
   username: string;
   email: string;
+  role?: string;
+  allowed_departments?: string[];
+  max_security_level?: number;
+  can_approve?: boolean;
 };
 
 export interface IUserState {
@@ -17,19 +26,19 @@ export interface IUserState {
   username: string;
   welcome: string;
   avatar: string;
-  permissions: any[];
+  permissions: PermissionOption[];
   info: UserInfoType;
 }
 
 export const useUserStore = defineStore({
   id: 'app-user',
   state: (): IUserState => ({
-    token: storage.get(ACCESS_TOKEN, ''),
+    token: storage.get(ACCESS_TOKEN, '') || getGatewayToken(),
     username: '',
     welcome: '',
     avatar: '',
     permissions: [],
-    info: storage.get(CURRENT_USER, {}),
+    info: storage.get(CURRENT_USER, {}) as UserInfoType,
   }),
   getters: {
     getToken(): string {
@@ -41,7 +50,7 @@ export const useUserStore = defineStore({
     getNickname(): string {
       return this.username;
     },
-    getPermissions(): [any][] {
+    getPermissions(): PermissionOption[] {
       return this.permissions;
     },
     getUserInfo(): UserInfoType {
@@ -55,53 +64,64 @@ export const useUserStore = defineStore({
     setAvatar(avatar: string) {
       this.avatar = avatar;
     },
-    setPermissions(permissions) {
+    setPermissions(permissions: PermissionOption[]) {
       this.permissions = permissions;
     },
     setUserInfo(info: UserInfoType) {
       this.info = info;
     },
-    // 登录
-    async login(params: any) {
-      const response = await login(params);
-      const { result, code } = response;
-      if (code === ResultEnum.SUCCESS) {
-        const ex = 7 * 24 * 60 * 60;
-        storage.set(ACCESS_TOKEN, result.token, ex);
-        storage.set(CURRENT_USER, result, ex);
-        storage.set(IS_SCREENLOCKED, false);
-        this.setToken(result.token);
-        this.setUserInfo(result);
-      }
-      return response;
+    applyProfile(profile: GatewayUserProfile) {
+      this.username = profile.username;
+      this.info = {
+        username: profile.username,
+        email: '',
+        role: profile.role,
+        allowed_departments: profile.allowed_departments,
+        max_security_level: profile.max_security_level,
+        can_approve: profile.can_approve,
+      };
+      this.permissions = permissionsForRole(profile.role);
     },
-
-    // 获取用户信息
+    applyGatewaySession(token: string, profile: GatewayUserProfile) {
+      const ex = 7 * 24 * 60 * 60;
+      storage.set(ACCESS_TOKEN, token, ex);
+      storage.set(CURRENT_USER, { ...profile }, ex);
+      storage.set(IS_SCREENLOCKED, false);
+      this.setToken(token);
+      this.applyProfile(profile);
+    },
+    async login(params: { username: string; password: string }) {
+      try {
+        const session = await loginGateway(params.username, params.password);
+        this.applyGatewaySession(session.token, session.user);
+        return { code: ResultEnum.SUCCESS, message: '' };
+      } catch (error) {
+        return {
+          code: ResultEnum.ERROR,
+          message: error instanceof Error ? error.message : '登录失败',
+        };
+      }
+    },
     async getInfo() {
-      const data = await getUserInfoApi();
-      const { result } = data;
-      if (result.permissions && result.permissions.length) {
-        const permissionsList = result.permissions;
-        this.setPermissions(permissionsList);
-        this.setUserInfo(result);
-      } else {
-        throw new Error('getInfo: permissionsList must be a non-null array !');
-      }
-      this.setAvatar(result.avatar);
-      return result;
+      const profile = await fetchGatewayMe();
+      this.applyProfile(profile);
+      const ex = 7 * 24 * 60 * 60;
+      storage.set(CURRENT_USER, { ...profile }, ex);
+      return { ...profile, permissions: this.permissions };
     },
-
-    // 登出
     async logout() {
+      clearGatewaySession();
       this.setPermissions([]);
       this.setUserInfo({ username: '', email: '' });
+      this.setToken('');
+      this.username = '';
+      this.avatar = '';
       storage.remove(ACCESS_TOKEN);
       storage.remove(CURRENT_USER);
     },
   },
 });
 
-// Need to be used outside the setup
 export function useUser() {
   return useUserStore(store);
 }

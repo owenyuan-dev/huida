@@ -1,14 +1,14 @@
 <template>
   <div class="page-footer">
     <div class="page-footer-link">
-      <a href="https://github.com/jekip/naive-ui-admin" target="_blank">
-        {{ t('layout.footer.officialWebsite') }}
+      <a href="https://github.com/owenyuan-dev/huida" target="_blank">
+        {{ t('layout.footer.project') }}
       </a>
-      <a href="https://github.com/jekip/naive-ui-admin" target="_blank">
-        {{ t('layout.footer.community') }}
+      <a href="https://github.com/owenyuan-dev/huida" target="_blank">
+        {{ t('layout.footer.docs') }}
       </a>
-      <a href="https://github.com/jekip/naive-ui-admin/issues" target="_blank">
-        {{ t('layout.footer.communication') }}
+      <a href="https://github.com/owenyuan-dev/huida/issues" target="_blank">
+        {{ t('layout.footer.feedback') }}
       </a>
     </div>
     <div class="copyright">{{ t('layout.footer.copyright') }}</div>

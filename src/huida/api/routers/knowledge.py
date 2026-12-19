@@ -6,6 +6,7 @@ import hashlib
 import uuid
 from pathlib import Path
 from typing import Annotated, Any, Literal
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, BackgroundTasks, File, Form, Header, HTTPException, Query, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -30,12 +31,30 @@ from huida.api.state import state
 from huida.config import get_settings
 
 
+def _validate_source_url(raw: str) -> str:
+    """只允许 http/https 来源链接，防止写入 javascript:/data: 等危险协议。"""
+    value = (raw or "").strip()
+    if not value:
+        return ""
+    if len(value) > 500:
+        raise HTTPException(status_code=400, detail="source_url 长度不能超过 500 字符")
+    parsed = urlparse(value)
+    if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        raise HTTPException(status_code=400, detail="source_url 必须是合法的 http/https 链接")
+    return value
+
+
 def build_knowledge_router() -> APIRouter:
     router = APIRouter(tags=["知识库与文档"])
 
     # ---------- 知识库管理 ----------
     @router.get("/api/v1/kbs")
-    def list_kbs() -> dict[str, Any]:
+    def list_kbs(
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        # 知识库名称/描述属于管理信息；公开挂件使用服务端固定的 PUBLIC_WIDGET_KB_IDS，不依赖此接口。
+        _verify_admin_key(x_admin_key, authorization)
         return {"items": state.repo.list_knowledge_bases()}
 
     @router.post("/api/v1/kbs")
@@ -64,6 +83,7 @@ def build_knowledge_router() -> APIRouter:
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         _verify_admin_or_internal(x_admin_key, authorization, x_internal_token)
+        state.repo.fail_stale_documents()
         return {"items": state.repo.list_documents(kb_id=kb_id)}
 
     @router.post("/api/v1/documents/upload")
@@ -77,6 +97,7 @@ def build_knowledge_router() -> APIRouter:
         async_mode: Annotated[bool, Form()] = False,
         dedup_strategy: Annotated[Literal["skip", "replace", "allow"], Form()] = "skip",
         security_level: Annotated[int, Form(ge=1, le=3)] = 1,
+        source_url: Annotated[str, Form()] = "",
         x_admin_key: Annotated[str | None, Header()] = None,
         authorization: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
@@ -85,6 +106,7 @@ def build_knowledge_router() -> APIRouter:
             raise HTTPException(status_code=400, detail="文件名不能为空")
 
         clean_name = _sanitize_filename(file.filename)
+        clean_source_url = _validate_source_url(source_url)
         suffix = Path(clean_name).suffix.lower()
         if suffix not in {".pdf", ".docx", ".xlsx", ".md", ".txt"}:
             raise HTTPException(status_code=400, detail="当前仅支持 PDF / DOCX / XLSX / Markdown / TXT 文件")
@@ -125,6 +147,7 @@ def build_knowledge_router() -> APIRouter:
                 chunk_strategy=chunk_strategy,
                 storage_path=str(save_path),
                 security_level=security_level,
+                source_url=clean_source_url,
             )
             doc_id = int(doc_record["id"])
             background_tasks.add_task(
@@ -158,6 +181,7 @@ def build_knowledge_router() -> APIRouter:
                 max_pages=max_pages,
                 storage_path=str(save_path),
                 security_level=security_level,
+                source_url=clean_source_url,
             )
             return result
         except Exception as exc:
@@ -171,6 +195,7 @@ def build_knowledge_router() -> APIRouter:
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         _verify_admin_or_internal(x_admin_key, authorization, x_internal_token)
+        state.repo.fail_stale_documents()
         row = state.repo.get_document_status(doc_id)
         if row is None:
             raise HTTPException(status_code=404, detail="文档不存在")
@@ -196,6 +221,37 @@ def build_knowledge_router() -> APIRouter:
         if data is None:
             raise HTTPException(status_code=404, detail="文档不存在")
         return data
+
+    @router.post("/api/v1/documents/{doc_id}/retry")
+    def retry_document(
+        doc_id: int,
+        background_tasks: BackgroundTasks,
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        """一键重试失败/中断的文档解析任务；原始文件不存在时要求重新上传。"""
+        _verify_admin_key(x_admin_key, authorization)
+        state.repo.fail_stale_documents()
+        row = state.repo.get_document_for_retry(doc_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="文档不存在")
+        if row.get("status") != "failed":
+            raise HTTPException(status_code=409, detail=f"仅失败文档可重试，当前状态: {row.get('status')}")
+        storage_path = str(row.get("storage_path") or "").strip()
+        if not storage_path or not Path(storage_path).is_file():
+            raise HTTPException(status_code=400, detail="原始文件不存在，请重新上传文档")
+
+        state.repo.update_document_status(doc_id=doc_id, status="processing", error_message="")
+        background_tasks.add_task(
+            state.ingestion.process_document,
+            doc_id=doc_id,
+            kb_id=int(row["kb_id"]),
+            file_path=Path(storage_path),
+            filename=str(row["filename"]),
+            parse_engine=str(row["parse_engine"]),
+            chunk_strategy=str(row["chunk_strategy"]),
+        )
+        return {"document_id": doc_id, "status": "processing", "retried": True}
 
     @router.delete("/api/v1/documents/{doc_id}")
     def delete_document(

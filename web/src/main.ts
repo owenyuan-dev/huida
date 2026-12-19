@@ -1,7 +1,7 @@
 import './styles/tailwind.css';
 import './styles/index.less';
 import { createApp } from 'vue';
-import { setupNaiveDiscreteApi, setupDirectives } from '@/plugins';
+import { setupNaiveDiscreteApi } from '@/plugins';
 import { setupI18n } from '@/locales';
 import App from './App.vue';
 import router, { setupRouter } from './router';
@@ -18,15 +18,6 @@ async function bootstrap() {
 
   // 挂载 naive-ui 脱离上下文的 Api
   setupNaiveDiscreteApi();
-
-  // 注册全局自定义组件
-  //setupCustomComponents();
-
-  // 注册全局自定义指令，如：v-permission权限指令
-  setupDirectives(app);
-
-  // 注册全局方法，如：app.config.globalProperties.$message = message
-  //setupGlobalMethods(app);
 
   // 挂载路由
   setupRouter(app);

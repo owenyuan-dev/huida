@@ -6,26 +6,17 @@ from typing import Any
 
 from pgvector.psycopg import register_vector
 
-from huida.db.repository_common import SCHEMA_SQL_PATH, logger
+from huida.db.migrations import apply_migrations
+from huida.db.repository_common import logger
 
 
 class DocumentsMixin:
     def init_schema(self) -> dict[str, Any]:
-        """初始化核心表、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
-        schema_sql = SCHEMA_SQL_PATH.read_text(encoding="utf-8")
+        """初始化核心表、版本化迁移、pgvector 索引以及 ParadeDB 中文 BM25 索引。"""
         with self.pool.connection() as conn:
-            conn.execute(schema_sql)
-            # 兼容既有库平滑迁移大 PDF 进度字段与闭环反馈字段
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS processed_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS ocr_pages INT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS storage_path TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE documents ADD COLUMN IF NOT EXISTS security_level SMALLINT NOT NULL DEFAULT 1;")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_hash ON documents(kb_id, file_hash);")
-            conn.execute("CREATE INDEX IF NOT EXISTS idx_documents_kb_security ON documents(kb_id, security_level);")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback SMALLINT NOT NULL DEFAULT 0;")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS feedback_note TEXT DEFAULT '';")
-            conn.execute("ALTER TABLE qa_logs ADD COLUMN IF NOT EXISTS resolved_status VARCHAR(24) NOT NULL DEFAULT 'open';")
-            conn.commit()
+            migration_result = apply_migrations(conn)
+            if migration_result["applied"]:
+                logger.info("Applied schema migrations: %s", migration_result["applied"])
             register_vector(conn)
 
             # 探测并初始化 ParadeDB pg_search 中文分词索引
@@ -152,19 +143,22 @@ class DocumentsMixin:
         chunk_strategy: str,
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         level = max(1, min(3, int(security_level)))
         sql = """
         INSERT INTO documents (
-            kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, security_level, status
+            kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, security_level,
+            source_url, status
         )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, 'processing')
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'processing')
         RETURNING id, kb_id, filename, file_hash, page_count, parse_engine, chunk_strategy,
-                  security_level, storage_path, status, created_at
+                  security_level, storage_path, source_url, status, created_at
         """
         with self.pool.connection() as conn:
             row = conn.execute(
-                sql, (kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, level)
+                sql,
+                (kb_id, filename, file_hash, parse_engine, chunk_strategy, storage_path, level, source_url),
             ).fetchone()
             conn.commit()
             return dict(row)
@@ -196,10 +190,47 @@ class DocumentsMixin:
             )
             conn.commit()
 
+    def get_document_for_retry(self, doc_id: int) -> dict[str, Any] | None:
+        sql = """
+        SELECT id, kb_id, filename, storage_path, parse_engine, chunk_strategy, status
+        FROM documents
+        WHERE id = %s
+        """
+        with self.pool.connection() as conn:
+            row = conn.execute(sql, (doc_id,)).fetchone()
+            return dict(row) if row else None
+
+    def fail_inflight_documents(self, *, reason: str = "服务重启导致解析中断，请重试") -> int:
+        """启动自愈：进程重启后所有 processing/indexing 文档的工作线程已丢失，统一标记失败。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed', error_message = %s
+        WHERE status IN ('processing', 'indexing')
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (reason,))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
+    def fail_stale_documents(self, *, stale_minutes: int = 60) -> int:
+        """运行时兜底：解析状态长时间未推进时标记失败，允许管理员一键重试。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed',
+            error_message = '解析任务超过 %s 分钟未完成，已标记失败，请重试'
+        WHERE status IN ('processing', 'indexing')
+          AND created_at < NOW() - make_interval(mins => %s)
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (stale_minutes, stale_minutes))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
     def get_document_status(self, doc_id: int) -> dict[str, Any] | None:
         sql = """
         SELECT d.id, d.kb_id, d.filename, d.page_count, d.processed_pages, d.ocr_pages,
-               d.parse_engine, d.chunk_strategy, d.security_level, d.status, d.error_message, d.created_at,
+               d.parse_engine, d.chunk_strategy, d.security_level, d.source_url, d.status,
+               d.error_message, d.created_at,
                COUNT(c.id) AS chunk_count
         FROM documents d
         LEFT JOIN child_chunks c ON c.doc_id = d.id
@@ -215,7 +246,8 @@ class DocumentsMixin:
         SELECT
             d.id, d.kb_id, d.filename, d.file_hash, d.page_count,
             d.processed_pages, d.ocr_pages,
-            d.parse_engine, d.chunk_strategy, d.security_level, d.status, d.error_message, d.created_at,
+            d.parse_engine, d.chunk_strategy, d.security_level, d.source_url, d.status,
+            d.error_message, d.created_at,
             COUNT(c.id) AS chunk_count
         FROM documents d
         LEFT JOIN child_chunks c ON c.doc_id = d.id
@@ -246,7 +278,7 @@ class DocumentsMixin:
 
     def find_document_by_hash(self, kb_id: int, file_hash: str) -> dict[str, Any] | None:
         sql = """
-        SELECT id, kb_id, filename, file_hash, page_count, status, created_at
+        SELECT id, kb_id, filename, file_hash, page_count, source_url, status, created_at
         FROM documents
         WHERE kb_id = %s AND file_hash = %s AND status = 'completed'
         ORDER BY id DESC
@@ -258,7 +290,7 @@ class DocumentsMixin:
 
     def find_document_by_filename(self, kb_id: int, filename: str) -> dict[str, Any] | None:
         sql = """
-        SELECT id, kb_id, filename, file_hash, page_count, parsed_markdown, status, created_at
+        SELECT id, kb_id, filename, file_hash, page_count, parsed_markdown, source_url, status, created_at
         FROM documents
         WHERE kb_id = %s AND filename = %s
         ORDER BY id DESC

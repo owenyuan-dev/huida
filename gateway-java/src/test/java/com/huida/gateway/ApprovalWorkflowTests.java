@@ -7,7 +7,7 @@ import com.huida.gateway.integration.PythonAiClient;
 import com.huida.gateway.security.JwtService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.reactive.AutoConfigureWebTestClient;
+import org.springframework.boot.webtestclient.autoconfigure.AutoConfigureWebTestClient;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DefaultDataBufferFactory;
@@ -162,5 +162,50 @@ class ApprovalWorkflowTests {
         Map<String, Object> sent = payloadCaptor.getValue();
         assertThat(sent.get("kb_ids")).isEqualTo(List.of(2L));
         assertThat(sent.get("thread_id")).isEqualTo("u:ops_user:th-shared");
+    }
+
+    @Test
+    void agentStreamRejectsWhenAuthorizedKbIntersectionIsEmpty() {
+        when(pythonAiClient.fetchAllKbs()).thenReturn(Mono.just(List.of()));
+
+        String opsToken = jwtService.generateToken(
+                new JwtService.UserPrincipal("ops_user", "ROLE_OPS", List.of("public", "ops_dept"), 2));
+
+        webTestClient.post()
+                .uri("/api/gateway/agent/stream")
+                .header("Authorization", "Bearer " + opsToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("query", "查询知识库制度"))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
+
+    @Test
+    void initiatorCanPollOwnThreadButNotAnotherUsersThread() {
+        when(pythonAiClient.getAgentThread(eq("u:ops_user:th-poll"), any())).thenReturn(Mono.just(Map.of(
+                "ok", true,
+                "thread_id", "u:ops_user:th-poll",
+                "status", "completed",
+                "approval_decision", "approved",
+                "final_answer", "审批已通过，退款完成"
+        )));
+
+        String opsToken = jwtService.generateToken(
+                new JwtService.UserPrincipal("ops_user", "ROLE_OPS", List.of("public", "ops_dept"), 2));
+
+        webTestClient.get()
+                .uri("/api/gateway/agent/threads/u:ops_user:th-poll")
+                .header("Authorization", "Bearer " + opsToken)
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody()
+                .jsonPath("$.status").isEqualTo("completed")
+                .jsonPath("$.final_answer").isEqualTo("审批已通过，退款完成");
+
+        webTestClient.get()
+                .uri("/api/gateway/agent/threads/u:rd_user:th-poll")
+                .header("Authorization", "Bearer " + opsToken)
+                .exchange()
+                .expectStatus().isForbidden();
     }
 }

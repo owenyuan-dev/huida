@@ -10,6 +10,7 @@ export interface Citation {
   chunk_id: number;
   doc_id: number;
   filename: string;
+  source_url?: string;
   page_no: number;
   heading_path: string;
   snippet: string;
@@ -21,14 +22,17 @@ export interface WidgetConfig {
   title: string;
   welcome: string;
   default_kb_ids: number[];
+  public_kb_ids?: number[];
   suggested_questions: string[];
   supports_sse: boolean;
   supports_sync_fallback: boolean;
   auth_required: boolean;
+  supports_contact_form?: boolean;
 }
 
 export interface ChatOptions {
   question: string;
+  language?: 'zh' | 'en' | 'auto';
   kb_ids?: number[] | null;
   retrieval_mode?: RetrievalMode;
   use_rerank?: boolean;

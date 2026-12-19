@@ -79,6 +79,7 @@ def rrf_fuse_lists(
                     content=item.content,
                     contextual_prefix=item.contextual_prefix,
                     parent_content=item.parent_content,
+                    source_url=item.source_url,
                     dense_rank=rank if channel == "dense" else None,
                     dense_score=item.dense_score if channel == "dense" else None,
                     bm25_rank=rank if channel == "bm25" else None,

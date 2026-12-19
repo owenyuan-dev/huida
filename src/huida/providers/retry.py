@@ -14,7 +14,7 @@ logger = logging.getLogger(__name__)
 _RETRYABLE_STATUS_CODES = {408, 429, 500, 502, 503, 504}
 
 
-def _is_retryable(exc: Exception) -> bool:
+def is_retryable(exc: Exception) -> bool:
     if isinstance(exc, (httpx.TimeoutException, httpx.ConnectError, httpx.RemoteProtocolError, TimeoutError, ConnectionError)):
         return True
     status = getattr(exc, "status_code", None)
@@ -40,10 +40,14 @@ def retry_on_transient[T](
             return fn()
         except Exception as exc:
             last_exc = exc
-            if attempt >= max_attempts or not _is_retryable(exc):
+            if attempt >= max_attempts or not is_retryable(exc):
                 raise
             delay = base_delay * (2 ** (attempt - 1)) + random.uniform(0.0, 0.25)
             logger.warning("%s failed (attempt %d/%d): %s; retrying in %.2fs", op_name, attempt, max_attempts, exc, delay)
             time.sleep(delay)
     assert last_exc is not None
     raise last_exc
+
+
+# 兼容既有内部引用
+_is_retryable = is_retryable

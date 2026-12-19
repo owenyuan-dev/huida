@@ -69,6 +69,24 @@ def test_rrf_fuse_boosts_dual_hit_candidate() -> None:
     assert abs((fused[0].rrf_score or 0.0) - expected) < 1e-9
 
 
+def test_citation_carries_source_url() -> None:
+    cand = CandidateChunk(
+        chunk_id=1,
+        parent_id=1,
+        doc_id=1,
+        kb_id=1,
+        filename="ARCHITECTURE.md",
+        page_no=1,
+        heading_path="架构",
+        content="content",
+        contextual_prefix="",
+        parent_content="parent",
+        source_url="https://harness.owenyuan.dev/docs.html",
+    )
+    _, citations = build_citation_context([cand])
+    assert citations[0]["source_url"] == "https://harness.owenyuan.dev/docs.html"
+
+
 def test_build_citation_context_deduplicates_parent_chunks() -> None:
     c1 = CandidateChunk(
         chunk_id=10,

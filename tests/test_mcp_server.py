@@ -7,6 +7,7 @@ from pathlib import Path
 
 import httpx
 import pytest
+from starlette.responses import JSONResponse
 
 from huida.agent.biz_client import JavaBizClient
 from mcp_server import server as mcp_mod
@@ -153,3 +154,78 @@ async def test_mcp_client_handles_timeout_gracefully() -> None:
 def test_mcp_server_has_no_direct_psycopg_usage() -> None:
     src = Path("mcp_server/server.py").read_text(encoding="utf-8")
     assert "psycopg" not in src
+
+
+@pytest.mark.asyncio
+async def test_mcp_internal_token_middleware_enforces_401_and_isolates_caller_context() -> None:
+    captured: list[mcp_mod.McpCallerContext] = []
+
+    async def capture_app(scope, receive, send) -> None:  # type: ignore[no-untyped-def]
+        captured.append(mcp_mod.get_caller_context())
+        await JSONResponse({"ok": True})(scope, receive, send)
+
+    middleware = mcp_mod.InternalTokenMiddleware(capture_app, token="secret-internal-token")
+    transport = httpx.ASGITransport(app=middleware)
+    async with httpx.AsyncClient(transport=transport, base_url="http://mcp") as client:
+        missing = await client.post("/mcp")
+        assert missing.status_code == 401
+
+        invalid = await client.post("/mcp", headers={"X-Internal-Token": "wrong-token"})
+        assert invalid.status_code == 401
+
+        ok = await client.post(
+            "/mcp",
+            headers={
+                "X-Internal-Token": "secret-internal-token",
+                "X-Allowed-Departments": "public, ops_dept",
+                "X-User-Id": "ops_user",
+                "X-Request-ID": "req-mcp-ctx",
+                "X-Thread-Id": "th-mcp-ctx",
+            },
+        )
+        assert ok.status_code == 200
+
+        # 第二个请求不携带部门头，必须回落到最小权限 public，证明 ContextVar 已 reset 隔离
+        second = await client.post("/mcp", headers={"X-Internal-Token": "secret-internal-token"})
+        assert second.status_code == 200
+
+    assert captured[0].allowed_departments == ("public", "ops_dept")
+    assert captured[0].requester == "ops_user"
+    assert captured[0].request_id == "req-mcp-ctx"
+    assert captured[0].thread_id == "th-mcp-ctx"
+    assert captured[1].allowed_departments == ("public",)
+    assert captured[1].requester == "agent"
+
+
+@pytest.mark.asyncio
+async def test_mcp_middleware_fails_closed_without_configured_token_and_exempts_health() -> None:
+    calls: list[str] = []
+
+    async def capture_app(scope, receive, send) -> None:  # type: ignore[no-untyped-def]
+        calls.append(scope.get("path", ""))
+        await JSONResponse({"ok": True})(scope, receive, send)
+
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=mcp_mod.InternalTokenMiddleware(capture_app, token="")),
+        base_url="http://mcp",
+    ) as client:
+        blocked = await client.post("/mcp")
+        assert blocked.status_code == 503
+
+        health = await client.get("/health")
+        assert health.status_code == 200
+
+    assert calls == ["/health"]
+
+
+@pytest.mark.asyncio
+async def test_built_http_app_health_is_public_and_mcp_path_requires_token(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(mcp_mod, "MCP_INTERNAL_TOKEN", "secret-internal-token")
+    app = mcp_mod.build_http_app()
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://mcp") as client:
+        health = await client.get("/health")
+        assert health.status_code == 200
+
+        denied = await client.post("/mcp")
+        assert denied.status_code == 401

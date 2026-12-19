@@ -19,6 +19,8 @@ spring:
       timeout: 200ms
 
 gateway:
+  app-env: ${APP_ENV:development}
+  demo-accounts-enabled: ${GATEWAY_DEMO_ACCOUNTS_ENABLED:true}
   rag-engine-base-url: ${RAG_ENGINE_BASE_URL:http://127.0.0.1:8000}
   admin-api-key: ${ADMIN_API_KEY:}
   internal-api-token: ${INTERNAL_API_TOKEN:huida-internal-dev-token-change-in-prod}
@@ -34,3 +36,22 @@ gateway:
 logging:
   level:
     com.huida.gateway: INFO
+
+management:
+  defaults:
+    metrics:
+      export:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: huida-gateway

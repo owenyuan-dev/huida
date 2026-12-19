@@ -1,5 +1,6 @@
 package com.huida.gateway.integration;
 
+import com.huida.gateway.config.GatewayProperties;
 import com.huida.gateway.filter.RequestTraceFilter;
 import com.huida.gateway.security.JwtService;
 import org.slf4j.Logger;
@@ -7,9 +8,11 @@ import org.slf4j.LoggerFactory;
 import org.springframework.core.ParameterizedTypeReference;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.reactive.function.client.WebClient;
+import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -30,14 +33,21 @@ public class PythonAiClient {
     private static final long KB_CACHE_TTL_MS = 15_000L;
 
     private final WebClient ragWebClient;
+    private final GatewayProperties properties;
     private volatile List<Map<String, Object>> cachedKbs = List.of();
     private volatile long cachedKbsExpiresAtMs = 0L;
 
-    public PythonAiClient(WebClient ragWebClient) {
+    public PythonAiClient(WebClient ragWebClient, GatewayProperties properties) {
         this.ragWebClient = ragWebClient;
+        this.properties = properties;
     }
 
-    /** 拉取全量知识库元信息（15s 内存缓存，供网关计算部门权限 kb_ids 交集）。 */
+    /**
+     * 拉取全量知识库元信息（15s 内存缓存，供网关计算部门权限 kb_ids 交集）。
+     *
+     * <p>该接口属于管理面数据：生产环境必须携带 X-Admin-Key，否则 Python 侧 401/403
+     * 会导致 Agent 静默拿到空知识库列表并检索不到任何引用。鉴权失败必须显式告警。</p>
+     */
     @SuppressWarnings("unchecked")
     public Mono<List<Map<String, Object>>> fetchAllKbs() {
         long now = Instant.now().toEpochMilli();
@@ -46,6 +56,7 @@ public class PythonAiClient {
         }
         return ragWebClient.get()
                 .uri("/api/v1/kbs")
+                .headers(this::applyAdminKey)
                 .retrieve()
                 .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
                 .timeout(Duration.ofSeconds(5))
@@ -55,10 +66,34 @@ public class PythonAiClient {
                     cachedKbsExpiresAtMs = Instant.now().toEpochMilli() + KB_CACHE_TTL_MS;
                     return items;
                 })
+                .onErrorResume(WebClientResponseException.class, ex -> {
+                    if (ex.getStatusCode().isSameCodeAs(HttpStatus.UNAUTHORIZED)
+                            || ex.getStatusCode().isSameCodeAs(HttpStatus.FORBIDDEN)) {
+                        log.error(
+                                "KB metadata authorization rejected by AI engine status={} body={}；"
+                                        + "请检查 ADMIN_API_KEY 与 Python 侧 ADMIN_API_KEY 是否一致",
+                                ex.getStatusCode().value(),
+                                abbreviate(ex.getResponseBodyAsString()));
+                    } else {
+                        log.warn("Failed to fetch KB metadata status={} err={}",
+                                ex.getStatusCode().value(), ex.getClass().getSimpleName());
+                    }
+                    return Mono.just(List.of());
+                })
                 .onErrorResume(ex -> {
                     log.warn("Failed to fetch KB metadata for RBAC intersection: {}", ex.getClass().getSimpleName());
                     return Mono.just(List.of());
                 });
+    }
+
+    /** 查询指定 Agent 线程的审批终态与最终恢复答复（内部签名接口）。 */
+    public Mono<Map<String, Object>> getAgentThread(String threadId, JwtService.UserPrincipal user) {
+        return ragWebClient.get()
+                .uri("/internal/v1/agent/threads/{threadId}", threadId)
+                .headers(h -> h.set("X-User-Id", user.username()))
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .timeout(RESUME_TIMEOUT);
     }
 
     /** 零缓冲非阻塞透传 Python LangGraph Agent SSE 流。 */
@@ -131,6 +166,21 @@ public class PythonAiClient {
                     fallback.put("message", "审批状态已落库，但 AI 会话恢复回调暂时不可用，可通过 retry-resume 补偿");
                     return Mono.just(fallback);
                 });
+    }
+
+    private void applyAdminKey(HttpHeaders headers) {
+        String adminKey = properties.getAdminApiKey();
+        if (adminKey != null && !adminKey.isBlank()) {
+            headers.set("X-Admin-Key", adminKey);
+        }
+    }
+
+    private static String abbreviate(String body) {
+        if (body == null) {
+            return "";
+        }
+        String normalized = body.replaceAll("\\s+", " ").trim();
+        return normalized.length() <= 200 ? normalized : normalized.substring(0, 200) + "...";
     }
 
     private static void applyIdentityHeaders(HttpHeaders headers, JwtService.UserPrincipal user, String requestId) {

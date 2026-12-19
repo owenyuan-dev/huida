@@ -15,7 +15,7 @@ TABLE products (
     department_code VARCHAR(64) NOT NULL REFERENCES departments(code),
     sku_code VARCHAR(32) UNIQUE NOT NULL,
     name VARCHAR(120) NOT NULL,
-    category VARCHAR(64) NOT NULL,
+    category VARCHAR(64) NOT NULL,      -- 实际取值: 软件订阅 / 智能硬件 / 专业服务 / 研发备件 / 核心元件 / 财务套件 / 售后维保
     price NUMERIC(12, 2) NOT NULL,
     stock INT NOT NULL,
     is_restricted BOOLEAN NOT NULL
@@ -53,7 +53,8 @@ def build_text2sql_messages(
         "1. 只能查询 departments、products、orders 三张表，严禁访问系统表或审批/审计表；\n"
         "2. 只能输出单条 SELECT（允许 CTE / JOIN / 聚合），严禁分号拼接或写操作；\n"
         "3. 日期过滤请使用范围比较（如 created_at >= NOW() - INTERVAL '14 days'），不要对索引列套函数；\n"
-        "4. 直接输出纯 SQL（可包裹在 ```sql ... ``` 中），不要多余解释。\n\n"
+        "4. 过滤枚举值必须使用表结构中注释的真实中文取值；不确定时省略该过滤条件，严禁臆造英文枚举；\n"
+        "5. 直接输出纯 SQL（可包裹在 ```sql ... ``` 中），不要多余解释。\n\n"
         f"{TEXT2SQL_SCHEMA_DDL}"
     )
     user = f"当前用户可访问部门范围：{dept_hint}\n业务问题：{question}"

@@ -13,7 +13,7 @@ from fastapi import HTTPException
 from fastapi.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from huida.config import Settings
+from huida.config import Settings, get_settings
 from huida.observability.logging import (
     get_request_id,
     log_access,
@@ -25,6 +25,9 @@ logger = logging.getLogger("huida.access")
 _insecure_admin_warned = False
 
 REQUEST_ID_HEADER = "X-Request-ID"
+API_VERSION_HEADER = "X-API-Version"
+# 弃用路由 -> RFC 8594 Sunset 日期；当前 v1 无弃用端点，保留统一策略入口
+DEPRECATED_ROUTES: dict[str, str] = {}
 INTERNAL_TOKEN_HEADER = "X-Internal-Token"
 _SAFE_REQUEST_ID_RE = re.compile(r"^[a-zA-Z0-9._-]{1,128}$")
 
@@ -66,6 +69,12 @@ class RequestContextMiddleware:
                     (k, v) for k, v in raw_headers if k.decode("latin-1").lower() != "x-request-id"
                 ]
                 raw_headers.append((b"x-request-id", request_id.encode("latin-1")))
+                if path.startswith("/api/v1"):
+                    raw_headers.append((b"x-api-version", b"v1"))
+                deprecated = DEPRECATED_ROUTES.get(path)
+                if deprecated:
+                    raw_headers.append((b"deprecation", b"true"))
+                    raw_headers.append((b"sunset", deprecated.encode("latin-1")))
                 message["headers"] = raw_headers
             await send(message)
 
@@ -111,6 +120,32 @@ def is_admin_request(
     if not candidate and authorization and authorization.startswith("Bearer "):
         candidate = authorization[7:].strip()
     return bool(candidate and hmac.compare_digest(candidate, expected))
+
+
+def resolve_effective_kb_ids(
+    requested: list[int] | None,
+    *,
+    x_admin_key: str | None,
+    authorization: str | None,
+    x_internal_token: str | None,
+    language: str | None = None,
+    settings: Settings | None = None,
+) -> list[int] | None:
+    """公网挂件强制使用服务端固定公开 KB，管理端/内部网关请求保留原值。"""
+    settings = settings or get_settings()
+    trusted = is_trusted_internal_request(x_internal_token, settings) or is_admin_request(
+        x_admin_key=x_admin_key,
+        authorization=authorization,
+        settings=settings,
+    )
+    if trusted:
+        return requested
+    pinned = settings.public_kb_ids(language)
+    if pinned:
+        return pinned
+    if settings.app_env == "production":
+        raise HTTPException(status_code=503, detail="服务端未配置 PUBLIC_WIDGET_KB_IDS，公开问答暂不可用")
+    return requested
 
 
 def require_admin_key(

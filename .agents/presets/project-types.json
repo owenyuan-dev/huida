@@ -62,7 +62,7 @@
       "autoAttached": [],
       "maturity": "verified",
       "recommended": false,
-      "note": "React 19 + Next.js 15 标准 Web 应用。"
+      "note": "React 19 + Next.js 16 标准 Web 应用。"
     },
     {
       "id": "frontend-ssr",

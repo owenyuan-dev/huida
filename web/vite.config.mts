@@ -108,9 +108,6 @@ export default ({ command, mode }: ConfigEnv): UserConfig => {
             ) {
               return 'vuedraggable';
             }
-            if (id.includes('/node_modules/@vueup/') || id.includes('/node_modules/quill/')) {
-              return 'vue-quill';
-            }
           },
         },
       },

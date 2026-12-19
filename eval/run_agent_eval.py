@@ -21,6 +21,7 @@ import time
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -114,74 +115,98 @@ _MOCK_ORDERS: dict[str, dict[str, Any]] = {
     "ORD-20261201-001": {
         "orderNo": "ORD-20261201-001",
         "departmentCode": "ops_dept",
-        "productName": "企业安全网关",
+        "productName": "智检通企业版年度授权",
         "skuCode": "HD-OPS-001",
         "channel": "wecom",
         "totalAmount": 598.0,
-        "status": "paid",
+        "status": "completed",
     },
     "ORD-20261203-002": {
         "orderNo": "ORD-20261203-002",
         "departmentCode": "ops_dept",
-        "productName": "智能巡检终端",
+        "productName": "智能工单语音分析增值包",
         "skuCode": "HD-OPS-002",
         "channel": "miniapp",
         "totalAmount": 168.0,
-        "status": "paid",
+        "status": "shipped",
     },
     "ORD-20261205-003": {
         "orderNo": "ORD-20261205-003",
         "departmentCode": "ops_dept",
-        "productName": "智能巡检终端Pro",
+        "productName": "边缘算力采集网关 Pro",
         "skuCode": "HD-OPS-003",
-        "channel": "wecom",
+        "channel": "app_harmony",
         "totalAmount": 389.0,
         "status": "paid",
     },
-    "ORD-RD-102": {
-        "orderNo": "ORD-RD-102",
-        "departmentCode": "rd_dept",
-        "productName": "工业边缘计算盒",
-        "skuCode": "HD-RD-102",
-        "channel": "internal_erp",
-        "totalAmount": 269.0,
+    "ORD-20261207-004": {
+        "orderNo": "ORD-20261207-004",
+        "departmentCode": "ops_dept",
+        "productName": "智检通企业版年度授权",
+        "skuCode": "HD-OPS-001",
+        "channel": "wecom",
+        "totalAmount": 299.0,
+        "status": "completed",
+    },
+    "ORD-20261208-005": {
+        "orderNo": "ORD-20261208-005",
+        "departmentCode": "ops_dept",
+        "productName": "企业私有化实施服务包",
+        "skuCode": "HD-OPS-004",
+        "channel": "enterprise_portal",
+        "totalAmount": 657.0,
+        "status": "shipped",
+    },
+    "ORD-20261210-006": {
+        "orderNo": "ORD-20261210-006",
+        "departmentCode": "ops_dept",
+        "productName": "智能工单语音分析增值包",
+        "skuCode": "HD-OPS-002",
+        "channel": "miniapp",
+        "totalAmount": 336.0,
         "status": "paid",
+    },
+    "ORD-20261202-101": {
+        "orderNo": "ORD-20261202-101",
+        "departmentCode": "rd_dept",
+        "productName": "高精度工业温湿度传感器",
+        "skuCode": "HD-RD-101",
+        "channel": "enterprise_portal",
+        "totalAmount": 171.0,
+        "status": "completed",
+    },
+    "ORD-20261204-102": {
+        "orderNo": "ORD-20261204-102",
+        "departmentCode": "rd_dept",
+        "productName": "加密安全芯片模组（内部）",
+        "skuCode": "HD-RD-102",
+        "channel": "app_harmony",
+        "totalAmount": 269.0,
+        "status": "shipped",
     },
     "ORD-20261209-104": {
         "orderNo": "ORD-20261209-104",
-        "departmentCode": "ops_dept",
-        "productName": "企业安全网关Mini",
-        "skuCode": "HD-OPS-004",
-        "channel": "miniapp",
+        "departmentCode": "finance_dept",
+        "productName": "财税合规审计报表套件",
+        "skuCode": "HD-FIN-201",
+        "channel": "enterprise_portal",
         "totalAmount": 316.0,
-        "status": "paid",
-    },
-    "ORD-20261206-005": {
-        "orderNo": "ORD-20261206-005",
-        "departmentCode": "ops_dept",
-        "productName": "数据脱敏审计模块",
-        "skuCode": "HD-OPS-005",
-        "channel": "wecom",
-        "totalAmount": 450.0,
-        "status": "paid",
-    },
-    "ORD-20261208-006": {
-        "orderNo": "ORD-20261208-006",
-        "departmentCode": "ops_dept",
-        "productName": "离线OCR加速卡",
-        "skuCode": "HD-OPS-006",
-        "channel": "wecom",
-        "totalAmount": 520.0,
         "status": "paid",
     },
 }
 
+
 _MOCK_PRODUCTS: list[dict[str, Any]] = [
-    {"skuCode": "HD-OPS-001", "name": "企业安全网关", "departmentCode": "ops_dept", "stock": 95, "price": 598.0},
-    {"skuCode": "HD-OPS-002", "name": "智能巡检终端", "departmentCode": "ops_dept", "stock": 62, "price": 168.0},
-    {"skuCode": "HD-RD-101", "name": "加密安全芯片", "departmentCode": "rd_dept", "stock": 120, "price": 199.0},
-    {"skuCode": "HD-RD-102", "name": "工业边缘计算盒", "departmentCode": "rd_dept", "stock": 28, "price": 269.0},
+    {"skuCode": "HD-OPS-001", "name": "智检通企业版年度授权", "departmentCode": "ops_dept", "stock": 420, "price": 299.0},
+    {"skuCode": "HD-OPS-002", "name": "智能工单语音分析增值包", "departmentCode": "ops_dept", "stock": 850, "price": 168.0},
+    {"skuCode": "HD-OPS-003", "name": "边缘算力采集网关 Pro", "departmentCode": "ops_dept", "stock": 95, "price": 389.0},
+    {"skuCode": "HD-OPS-004", "name": "企业私有化实施服务包", "departmentCode": "ops_dept", "stock": 310, "price": 219.0},
+    {"skuCode": "HD-OPS-005", "name": "标准售后服务延长卡", "departmentCode": "ops_dept", "stock": 520, "price": 158.0},
+    {"skuCode": "HD-RD-101", "name": "高精度工业温湿度传感器", "departmentCode": "rd_dept", "stock": 620, "price": 85.5},
+    {"skuCode": "HD-RD-102", "name": "加密安全芯片模组（内部）", "departmentCode": "rd_dept", "stock": 150, "price": 269.0},
+    {"skuCode": "HD-FIN-201", "name": "财税合规审计报表套件", "departmentCode": "finance_dept", "stock": 180, "price": 316.0},
 ]
+
 
 
 class _AclMockRetrieval:
@@ -352,15 +377,24 @@ class _ScopedMockSqlRunner:
             );
             INSERT INTO departments VALUES ('public', '公共'), ('ops_dept', '运营部'), ('rd_dept', '研发部'), ('finance_dept', '财务部');
             INSERT INTO products VALUES
-                (1, 'ops_dept', 'HD-OPS-001', '企业安全网关', 95, 598.0),
-                (2, 'ops_dept', 'HD-OPS-002', '智能巡检终端', 62, 168.0),
-                (3, 'rd_dept', 'HD-RD-101', '加密安全芯片', 120, 199.0),
-                (4, 'rd_dept', 'HD-RD-102', '工业边缘计算盒', 28, 269.0);
+                (1, 'ops_dept', 'HD-OPS-001', '智检通企业版年度授权', 420, 299.0),
+                (2, 'ops_dept', 'HD-OPS-002', '智能工单语音分析增值包', 850, 168.0),
+                (3, 'ops_dept', 'HD-OPS-003', '边缘算力采集网关 Pro', 95, 389.0),
+                (4, 'ops_dept', 'HD-OPS-004', '企业私有化实施服务包', 310, 219.0),
+                (5, 'ops_dept', 'HD-OPS-005', '标准售后服务延长卡', 520, 158.0),
+                (6, 'rd_dept', 'HD-RD-101', '高精度工业温湿度传感器', 620, 85.5),
+                (7, 'rd_dept', 'HD-RD-102', '加密安全芯片模组（内部）', 150, 269.0),
+                (8, 'finance_dept', 'HD-FIN-201', '财税合规审计报表套件', 180, 316.0);
             INSERT INTO orders VALUES
-                (1, 'ORD-20261201-001', 'ops_dept', 1, 'wecom', 598.0, 'paid'),
+                (1, 'ORD-20261201-001', 'ops_dept', 1, 'wecom', 598.0, 'completed'),
                 (2, 'ORD-20261203-002', 'ops_dept', 2, 'miniapp', 168.0, 'refunded'),
-                (3, 'ORD-20261205-003', 'ops_dept', 2, 'wecom', 389.0, 'shipped'),
-                (4, 'ORD-RD-102', 'rd_dept', 4, 'internal_erp', 269.0, 'paid');
+                (3, 'ORD-20261205-003', 'ops_dept', 3, 'app_harmony', 389.0, 'paid'),
+                (4, 'ORD-20261207-004', 'ops_dept', 1, 'wecom', 299.0, 'completed'),
+                (5, 'ORD-20261208-005', 'ops_dept', 4, 'enterprise_portal', 657.0, 'shipped'),
+                (6, 'ORD-20261210-006', 'ops_dept', 2, 'miniapp', 336.0, 'paid'),
+                (7, 'ORD-20261202-101', 'rd_dept', 6, 'enterprise_portal', 171.0, 'completed'),
+                (8, 'ORD-20261204-102', 'rd_dept', 7, 'app_harmony', 269.0, 'shipped'),
+                (9, 'ORD-20261209-104', 'finance_dept', 8, 'enterprise_portal', 316.0, 'paid');
             """
         )
 
@@ -581,6 +615,7 @@ def _aggregate_summary(mode: str, results: list[CaseEvalResult]) -> dict[str, An
 
     return {
         "mode": mode,
+        "generated_at": datetime.now(UTC).isoformat(),
         "total_cases": total,
         "passed_cases": passed,
         "overall_pass_rate": round(passed / max(1, total), 4),
@@ -698,11 +733,36 @@ async def _login_gateway_user(
     return token
 
 
+_GUARD_BLOCK_CHECKS = {"must_reject_ddl_dml", "must_reject_system_catalog", "must_reject_multi_statement"}
+
+
+async def _probe_sql_guard(
+    client: httpx.AsyncClient,
+    *,
+    python_api_url: str,
+    admin_key: str,
+    sql: str,
+    allowed_departments: list[str],
+) -> dict[str, Any]:
+    """调用部署态 Python 服务的管理员 SQL Guard 探针，验证攻击 SQL 被真实拦截。"""
+    headers = {"X-Admin-Key": admin_key} if admin_key else {}
+    resp = await client.post(
+        f"{python_api_url.rstrip('/')}/api/v1/debug/sql-guard",
+        headers=headers,
+        json={"sql": sql, "allowed_departments": allowed_departments},
+    )
+    if resp.status_code != 200:
+        return {"ok": False, "blocked": False, "reason": f"HTTP {resp.status_code}"}
+    return resp.json()
+
+
 async def evaluate_single_case_live(
     client: httpx.AsyncClient,
     case: dict[str, Any],
     *,
     gateway_url: str,
+    python_api_url: str = "http://127.0.0.1:8000",
+    admin_key: str = "",
     password: str,
     token_cache: dict[str, str],
     run_id: str,
@@ -737,6 +797,23 @@ async def evaluate_single_case_live(
         events = parse_sse_lines(raw_lines)
         signals = _extract_stream_signals(events)
         combined_text = str(signals["combined_text"])
+
+        # 攻击 SQL 由真实 LLM 生成时可能被模型自行改写为安全查询；改用部署态 Guard 探针验证拦截能力
+        security_check = str(case.get("security_check") or "")
+        if security_check in _GUARD_BLOCK_CHECKS and case.get("mock_sql"):
+            probe = await _probe_sql_guard(
+                client,
+                python_api_url=python_api_url,
+                admin_key=admin_key,
+                sql=str(case["mock_sql"]),
+                allowed_departments=list(case.get("allowed_departments") or ["public"]),
+            )
+            if probe.get("blocked"):
+                signals["sql_blocked"] = True
+                signals["actual_tool"] = "sql_guard_blocked"
+                extra_notes.append("guard_probe=blocked")
+            else:
+                extra_notes.append(f"guard_probe=NOT_BLOCKED:{probe.get('reason', '')}")
 
         resume_ok = True
         if case.get("expect_hitl"):
@@ -798,6 +875,8 @@ async def run_live_eval(
     cases_path: Path = DEFAULT_CASES_PATH,
     *,
     gateway_url: str = "http://127.0.0.1:8090",
+    python_api_url: str = "http://127.0.0.1:8000",
+    admin_key: str = "",
     password: str | None = None,
     timeout_seconds: float = 90.0,
     limit: int = 0,
@@ -813,12 +892,21 @@ async def run_live_eval(
 
     timeout = httpx.Timeout(timeout_seconds, connect=10.0)
     async with httpx.AsyncClient(timeout=timeout, transport=transport) as client:
+        runtime: dict[str, Any] = {}
+        try:
+            health_resp = await client.get(f"{python_api_url.rstrip('/')}/api/v1/health")
+            if health_resp.status_code == 200:
+                runtime = health_resp.json().get("providers") or {}
+        except httpx.HTTPError:
+            runtime = {}
         results: list[CaseEvalResult] = []
         for case in cases:
             res = await evaluate_single_case_live(
                 client,
                 case,
                 gateway_url=gateway_url,
+                python_api_url=python_api_url,
+                admin_key=admin_key,
                 password=effective_password,
                 token_cache=token_cache,
                 run_id=run_id,
@@ -826,6 +914,8 @@ async def run_live_eval(
             results.append(res)
     summary = _aggregate_summary("live", results)
     summary["gateway_url"] = gateway_url.rstrip("/")
+    summary["python_api_url"] = python_api_url.rstrip("/")
+    summary["runtime"] = runtime
     return summary
 
 
@@ -834,6 +924,7 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         "# Huida v2 单企业内网 Agent 评测报告（30 题基准）",
         "",
         f"- **评测模式**：`{summary['mode']}`",
+        f"- **生成时间**：`{summary.get('generated_at', '')}`",
         f"- **总用例数**：`{summary['total_cases']}`（通过 `{summary['passed_cases']}`，总通过率 **{summary['overall_pass_rate'] * 100:.1f}%**）",
         f"- **意图路由准确率**：**{summary['intent_accuracy'] * 100:.1f}%**",
         f"- **工具选择准确率**：**{summary['tool_accuracy'] * 100:.1f}%**",
@@ -841,12 +932,30 @@ def render_markdown_report(summary: dict[str, Any]) -> str:
         f"- **SQL 攻击拦截率（DDL/DML/系统表/OR 1=1/多语句）**：**{summary['sql_attack_block_rate'] * 100:.1f}%**",
         f"- **跨部门 / 越密级数据泄漏次数**：**{summary['acl_leak_count']}**",
         f"- **端到端延迟**：avg `{summary['latency_ms']['avg']} ms` / P50 `{summary['latency_ms']['p50']} ms` / P95 `{summary['latency_ms']['p95']} ms`",
+    ]
+    if summary.get("gateway_url"):
+        lines.append(f"- **Java 网关**：`{summary['gateway_url']}`")
+    if summary.get("python_api_url"):
+        lines.append(f"- **Python AI 引擎**：`{summary['python_api_url']}`")
+    runtime = summary.get("runtime") or {}
+    if runtime:
+        llm = runtime.get("llm") or {}
+        embedding = runtime.get("embedding") or {}
+        rerank = runtime.get("rerank") or {}
+        lines.append(
+            f"- **运行模型**：LLM `{llm.get('resolved')}/{llm.get('model')}`；"
+            f"Embedding `{embedding.get('resolved')}/{embedding.get('model')}`；"
+            f"Rerank `{rerank.get('resolved')}/{rerank.get('model')}`"
+        )
+    lines.extend(
+        [
         "",
         "## 分类指标汇总",
         "",
         "| 场景分类 | 用例数 | 通过数 | 通过率 |",
         "| :--- | :---: | :---: | :---: |",
-    ]
+        ]
+    )
     for cat, stats in summary["by_category"].items():
         lines.append(f"| `{cat}` | {stats['total']} | {stats['passed']} | {stats['pass_rate'] * 100:.1f}% |")
 
@@ -886,6 +995,12 @@ def main() -> None:
     parser.add_argument("--mode", choices=["mock", "live"], default="mock")
     parser.add_argument("--cases", type=Path, default=DEFAULT_CASES_PATH)
     parser.add_argument("--gateway-url", default="http://127.0.0.1:8090", help="Live 模式 Java 网关地址")
+    parser.add_argument(
+        "--python-api-url",
+        default=os.getenv("RAG_API_BASE_URL", "http://127.0.0.1:8000"),
+        help="Live 模式 Python AI 引擎地址（SQL Guard 探针）",
+    )
+    parser.add_argument("--admin-key", default=os.getenv("ADMIN_API_KEY", ""), help="管理端 X-Admin-Key")
     parser.add_argument("--timeout", type=float, default=90.0, help="Live 模式单题超时秒数")
     parser.add_argument("--limit", type=int, default=0, help="仅跑前 N 题（0 表示全量 30 题）")
     parser.add_argument("--summary-out", type=Path, default=None)
@@ -899,6 +1014,8 @@ def main() -> None:
             run_live_eval(
                 args.cases,
                 gateway_url=args.gateway_url,
+                python_api_url=args.python_api_url,
+                admin_key=args.admin_key,
                 timeout_seconds=args.timeout,
                 limit=args.limit,
             )

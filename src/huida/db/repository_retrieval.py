@@ -49,7 +49,7 @@ class RetrievalMixin:
         sql = f"""
         SELECT
             c.id AS chunk_id, c.parent_id, c.doc_id, c.kb_id,
-            d.filename, c.page_no, c.heading_path,
+            d.filename, d.source_url, c.page_no, c.heading_path,
             c.content, c.contextual_prefix,
             p.content AS parent_content,
             1 - (c.embedding <=> %(query_vec)s::vector) AS dense_score
@@ -73,6 +73,7 @@ class RetrievalMixin:
                     doc_id=r["doc_id"],
                     kb_id=r["kb_id"],
                     filename=r["filename"],
+                    source_url=r["source_url"] or "",
                     page_no=r["page_no"],
                     heading_path=r["heading_path"] or "",
                     content=r["content"],
@@ -148,7 +149,7 @@ class RetrievalMixin:
         sql = f"""
         SELECT
             c.id AS chunk_id, c.parent_id, c.doc_id, c.kb_id,
-            d.filename, c.page_no, c.heading_path,
+            d.filename, d.source_url, c.page_no, c.heading_path,
             c.content, c.contextual_prefix,
             p.content AS parent_content,
             paradedb.score(c.id) AS bm25_score
@@ -173,6 +174,7 @@ class RetrievalMixin:
                     doc_id=r["doc_id"],
                     kb_id=r["kb_id"],
                     filename=r["filename"],
+                    source_url=r["source_url"] or "",
                     page_no=r["page_no"],
                     heading_path=r["heading_path"] or "",
                     content=r["content"],
@@ -223,7 +225,7 @@ class RetrievalMixin:
         sql = f"""
         SELECT
             c.id AS chunk_id, c.parent_id, c.doc_id, c.kb_id,
-            d.filename, c.page_no, c.heading_path,
+            d.filename, d.source_url, c.page_no, c.heading_path,
             c.content, c.contextual_prefix, c.search_text
         FROM child_chunks c
         JOIN documents d ON d.id = c.doc_id
@@ -298,6 +300,7 @@ class RetrievalMixin:
                     doc_id=r["doc_id"],
                     kb_id=r["kb_id"],
                     filename=r["filename"],
+                    source_url=r.get("source_url") or "",
                     page_no=r["page_no"],
                     heading_path=r["heading_path"] or "",
                     content=r["content"],
