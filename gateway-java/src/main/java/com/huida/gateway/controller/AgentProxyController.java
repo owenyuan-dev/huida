@@ -70,6 +70,12 @@ public class AgentProxyController {
                 .then(pythonAiClient.fetchAllKbs())
                 .flatMapMany(allKbs -> {
                     List<Long> authorizedKbIds = RagProxyController.computeAuthorizedKbIds(allKbs, user, requestedKbIds);
+                    if (authorizedKbIds.isEmpty()) {
+                        // 禁止把空 kb_ids 下推给 Python 检索：空集合可能被解释为“不过滤”，
+                        // 也可能因 Admin Key 失效而静默检索不到任何内容。此处 Fail-Closed 明确拒绝。
+                        return Flux.error(new ResponseStatusException(
+                                HttpStatus.FORBIDDEN, "当前角色无权访问所选知识库"));
+                    }
                     Map<String, Object> enriched = new HashMap<>(body);
                     enriched.put("kb_ids", authorizedKbIds);
                     enriched.put("thread_id", scopedThreadId);

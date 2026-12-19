@@ -60,6 +60,12 @@ def main() -> int:
     caddy = (ROOT / "infra/Caddyfile").read_text(encoding="utf-8")
     if "reverse_proxy web:80" not in caddy or "flush_interval -1" not in caddy:
         fail("Caddyfile 缺少 web:80 反代或 SSE 零缓冲配置")
+    if "internal" not in caddy or 'respond "Forbidden" 403' not in caddy:
+        fail("Caddyfile 缺少 /internal/* 边缘阻断规则")
+
+    nginx = (ROOT / "web/nginx.conf").read_text(encoding="utf-8")
+    if "internal" not in nginx or "return 403" not in nginx:
+        fail("nginx.conf 缺少 /internal/* 边缘阻断规则")
 
     compose = (ROOT / "docker-compose.prod.yml").read_text(encoding="utf-8")
     for token in ("caddy:", "GATEWAY_JWT_SECRET", "PUBLIC_WIDGET_KB_IDS_ZH", "READONLY_DB_PASSWORD"):

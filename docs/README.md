@@ -17,6 +17,7 @@ The public documentation site is the primary entry point and defaults to English
 | [Tech stack & architecture](./tech-stack-architecture.md) | — | ✅ | Design rationale and thesis mapping |
 | [Project roadmap](./PROJECT-ROADMAP.md) | — | ✅ | Delivery phases and milestones |
 | [Open-source benchmark & v2.1 roadmap](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | [zh-CN](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | OSS comparison, P0/P1 code audit, and v2.1 slices |
+| [v2.1 delivery & development plan](./DEVELOPMENT-PLAN.md) | — | ✅ | v2.1 task order, dependencies, acceptance gates, and quarterly hardening |
 | [Notes](./notes/) | — | ✅ | Demo script, SQL/EXPLAIN tuning |
 
 ## Language policy

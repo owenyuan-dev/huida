@@ -163,4 +163,20 @@ class ApprovalWorkflowTests {
         assertThat(sent.get("kb_ids")).isEqualTo(List.of(2L));
         assertThat(sent.get("thread_id")).isEqualTo("u:ops_user:th-shared");
     }
+
+    @Test
+    void agentStreamRejectsWhenAuthorizedKbIntersectionIsEmpty() {
+        when(pythonAiClient.fetchAllKbs()).thenReturn(Mono.just(List.of()));
+
+        String opsToken = jwtService.generateToken(
+                new JwtService.UserPrincipal("ops_user", "ROLE_OPS", List.of("public", "ops_dept"), 2));
+
+        webTestClient.post()
+                .uri("/api/gateway/agent/stream")
+                .header("Authorization", "Bearer " + opsToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .bodyValue(Map.of("query", "查询知识库制度"))
+                .exchange()
+                .expectStatus().isForbidden();
+    }
 }
