@@ -23,7 +23,7 @@ features:
   - title: 单企业私有化与密级 ACL
     details: 彻底去除 SaaS 多租户冗余；以部门 RBAC + L1 公开 / L2 内部 / L3 机密三档文档密级在 ParadeDB 检索期前置硬过滤，零提示词绕过风险。
   - title: Java 业务核心 × Python 纯 AI 引擎
-    details: Spring Boot 3.4 WebFlux 独占业务写事务（SELECT FOR UPDATE 悲观锁防并发双退）与 Reactive Redis Lua 限流；FastAPI 专注 Hybrid RAG、Safe Text2SQL 与 LangGraph HITL。
+    details: Spring Boot 4.0 WebFlux 独占业务写事务（SELECT FOR UPDATE 悲观锁防并发双退）与 Reactive Redis Lua 限流；FastAPI 专注 Hybrid RAG、Safe Text2SQL 与 LangGraph HITL。
   - title: 零外网依赖与内网模型切换
     details: 支持一键切换内网 vLLM / Ollama（local_openai），Langfuse 支持自托管或离线静默降级为本地脱敏审计日志。
   - title: 多端交付生态

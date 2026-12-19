@@ -28,6 +28,7 @@
 | 敏感信息扫描 | `node scripts/ai-hooks/scan-sensitive.mjs` | ✅ 通过 |
 | 公网上线资产 | `python3 scripts/check_public_launch.py` | ✅ 通过 |
 | 生产密钥门禁 | Java `GatewayPropertiesTests` + Python `test_config_production.py` | ✅ 默认/短密钥启动失败 |
+| 依赖漏洞 | `trivy fs --severity HIGH,CRITICAL --ignore-unfixed` | ✅ Java/Python/Web 锁文件 0 条 |
 | `.env` 入库检查 | `.gitignore` 忽略 `.env*`，仅提交示例 | ✅ |
 | 本地 `.zcf/` | 未提交（保留本地工具配置） | ✅ |
 

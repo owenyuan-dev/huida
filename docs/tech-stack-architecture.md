@@ -13,7 +13,7 @@
 3. **模型无关（Model-Agnostic）与私有化平滑演进**：通过抽象 Provider 层与 OpenAI 兼容协议封装全部模型调用，开发/演示期走云端 API，企业内网私有化交付时仅修改 `.env` 即可无缝切换至 vLLM / Ollama 本地开源模型。
 4. **业务治理与 AI 算法解耦（双阶段演进）**：
    - **Phase 1（毕设核心闭环）**：Vue 3 前端直连 Python FastAPI（RAG 算法引擎），优先保证核心功能、真实评测集与消融实验数据按期落地；
-   - **Phase 2（企业扩展增强）**：在前端与 FastAPI 之间引入 Spring Boot 3 企业业务网关，负责用户认证（JWT）、部门/角色 RBAC 权限过滤、审计日志、限流及 SSE 流式透传。
+   - **Phase 2（企业扩展增强）**：在前端与 FastAPI 之间引入 Spring Boot 4 企业业务网关，负责用户认证（JWT）、部门/角色 RBAC 权限过滤、审计日志、限流及 SSE 流式透传。
 5. **可控成本**：优先利用阿里云百炼（华北 2 北京）90 天新人免费额度（开启“免费额度用完即停”）+ 已有智谱套餐，全周期 API 总成本控制在约 0~15 元。
 
 ---
@@ -24,7 +24,7 @@
 |---|---|---|---|
 | **前端界面** | **Vue 3 + TypeScript + Vite + Naive UI**（企业后台骨架自研页面） | React + shadcn/ui、Streamlit | 具备成熟企业级中后台布局与权限骨架，结合自身前端工程经验可高质实现 SSE 流式问答、引用溯源高亮及检索调试对比台，保障评分权重最高（30 分）的“系统实现”章节 |
 | **后端核心（Phase 1）** | **Python 3.12 + FastAPI + `uv`**（原生分层管线，不引入重型封装框架） | LangChain、LlamaIndex、纯 Spring Boot | 原生 Python 实现分块、BM25、RRF 融合、重排与拒答全流程，无框架黑盒、核心算法代码透明可控，且与 RAGAS 自动化评测 100% 共享同一代码库 |
-| **企业网关（Phase 2 扩展）** | **Spring Boot 3（Java 17/21）+ WebClient SSE 透传** | 单体 FastAPI | 体现企业级“业务治理（Java）与 AI 算法推理（Python）解耦”的微服务架构；支持 JWT/RBAC 知识库权限下推过滤与问答审计 |
+| **企业网关（Phase 2 扩展）** | **Spring Boot 4（Java 17/21）+ WebClient SSE 透传** | 单体 FastAPI | 体现企业级“业务治理（Java）与 AI 算法推理（Python）解耦”的微服务架构；支持 JWT/RBAC 知识库权限下推过滤与问答审计 |
 | **文档解析层** | **阿里云百炼 `qwen-vl-ocr`**（主力）+ **`PyMuPDF`（fitz）**（文本抽取基线 / PDF 转页图） | 智谱 `glm-ocr`、MinerU、Docling | `qwen-vl-ocr` 针对中文复杂版面、合并单元格表格、公式与扫描件深度优化；配合 `PyMuPDF` 逐页渲染可保留精确页码元数据用于引用溯源，并天然形成“传统文本抽取 vs 视觉 OCR”对比实验 |
 | **文本分块策略** | ① 递归字符分块（Baseline）<br>② **Markdown 结构化父子块（Parent-Child）**<br>③ **Contextual Retrieval 上下文增强分块** | 固定长度切分、纯语义分块 | 兼顾检索粒度精准（小块召回）与生成语义完整（回传父块），并引入上下文前缀摘要解决切片孤立丢失主语问题，构成第 5 章核心消融维度 |
 | **向量嵌入模型** | **阿里云百炼 `text-embedding-v4`**（默认 1024 维，支持 64~2048 变维，8K 上下文） | 智谱 `embedding-3`、开源 `Qwen3-Embedding-0.6B` / `BGE-M3` | 中文语义检索表现优异，支持变维压缩便于开展维度-精度-存储权衡分析；华北 2 新人赠 100 万免费 Token |
@@ -65,7 +65,7 @@ flowchart TB
         UI["Naive UI Admin (Vue 3 + TS + Vite)\n知识库管理 | 流式溯源问答 | 检索对比调试台 | 评测看板"]
     end
 
-    subgraph Gateway["Phase 2 扩展：企业业务治理层（Spring Boot 3）"]
+    subgraph Gateway["Phase 2 扩展：企业业务治理层（Spring Boot 4）"]
         GW["JWT 认证 & RBAC 部门权限 | 知识库归属管理 | 审计日志 | 限流 | WebClient SSE 透传"]
     end
 
