@@ -1,0 +1,129 @@
+name: Deploy Huida to VPS
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'web/**'
+      - 'packages/**'
+      - 'Dockerfile.api'
+      - 'pyproject.toml'
+      - 'uv.lock'
+      - 'docker-compose*.yml'
+      - 'deploy/rag-only/**'
+      - '.github/workflows/deploy.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: huida-prod-deploy
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build:
+    name: Build and push images
+    if: vars.ENABLE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: Dockerfile.api
+          push: true
+          tags: |
+            ghcr.io/yosancheng/huida-api:latest
+            ghcr.io/yosancheng/huida-api:${{ github.sha }}
+          cache-from: type=gha,scope=huida-api
+          cache-to: type=gha,mode=max,scope=huida-api
+
+      - name: Build and push Web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./web
+          file: ./web/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/yosancheng/huida-web:latest
+            ghcr.io/yosancheng/huida-web:${{ github.sha }}
+          cache-from: type=gha,scope=huida-web
+          cache-to: type=gha,mode=max,scope=huida-web
+
+  deploy:
+    name: Pull and restart on VPS
+    needs: build
+    if: vars.ENABLE_DEPLOY == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Sync compose files
+        uses: appleboy/scp-action@v1
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          source: "docker-compose.images.yml,deploy/rag-only/docker-compose.yml,deploy/rag-only/Caddyfile"
+          target: ${{ secrets.DEPLOY_DIR }}
+          overwrite: true
+
+      - name: SSH deploy
+        uses: appleboy/ssh-action@v1
+        env:
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR }}
+          COMPOSE_BASE: ${{ secrets.COMPOSE_BASE }}
+          ENV_FILE: ${{ secrets.ENV_FILE }}
+          HEALTH_URL: ${{ secrets.HEALTH_URL }}
+          GHCR_USER: ${{ secrets.GHCR_USER }}
+          GHCR_TOKEN: ${{ secrets.GHCR_TOKEN }}
+        with:
+          host: ${{ secrets.SSH_HOST }}
+          username: ${{ secrets.SSH_USER }}
+          key: ${{ secrets.SSH_KEY }}
+          port: ${{ secrets.SSH_PORT }}
+          envs: DEPLOY_DIR,COMPOSE_BASE,ENV_FILE,HEALTH_URL,GHCR_USER,GHCR_TOKEN
+          script: |
+            set -euo pipefail
+            DEPLOY_DIR="${DEPLOY_DIR:-/opt/huida}"
+            COMPOSE_BASE="${COMPOSE_BASE:-deploy/rag-only/docker-compose.yml}"
+            ENV_FILE="${ENV_FILE:-deploy/rag-only/.env.prod}"
+            cd "$DEPLOY_DIR"
+
+            if [ -d .git ]; then
+              git pull --ff-only
+            fi
+
+            command -v docker >/dev/null 2>&1 || { echo "Docker 未安装"; exit 1; }
+            docker info >/dev/null 2>&1 || { echo "lly 没有 docker 权限：sudo usermod -aG docker lly"; exit 1; }
+            docker compose version >/dev/null 2>&1 || { echo "docker compose 插件未安装"; exit 1; }
+
+            if [ -n "${GHCR_TOKEN:-}" ]; then
+              echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            else
+              echo "GHCR_TOKEN 未设置：只能拉取 public 镜像"
+            fi
+
+            docker compose -p huida-prod --env-file "$ENV_FILE" \
+              -f "$COMPOSE_BASE" -f docker-compose.images.yml pull
+            docker compose -p huida-prod --env-file "$ENV_FILE" \
+              -f "$COMPOSE_BASE" -f docker-compose.images.yml up -d --no-build
+            docker compose -p huida-prod --env-file "$ENV_FILE" \
+              -f "$COMPOSE_BASE" -f docker-compose.images.yml ps
+
+            docker image prune -f
+            if [ -n "${HEALTH_URL:-}" ]; then
+              curl -fsS "$HEALTH_URL"
+            fi
