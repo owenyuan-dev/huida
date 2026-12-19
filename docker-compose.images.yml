@@ -7,9 +7,9 @@
 
 services:
   api:
-    image: ghcr.io/yosancheng/huida-api:latest
+    image: ghcr.io/owenyuan-dev/huida-api:latest
     pull_policy: always
 
   web:
-    image: ghcr.io/yosancheng/huida-web:latest
+    image: ghcr.io/owenyuan-dev/huida-web:latest
     pull_policy: always
