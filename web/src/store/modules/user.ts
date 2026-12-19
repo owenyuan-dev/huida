@@ -95,22 +95,58 @@ export const useUserStore = defineStore({
         const session = await loginGateway(params.username, params.password);
         this.applyGatewaySession(session.token, session.user);
         return { code: ResultEnum.SUCCESS, message: '' };
-      } catch (error) {
+      } catch (gatewayError) {
+        // rag-only 部署没有 Java 网关：用 ADMIN_API_KEY 校验后进入管理台。
+        const adminKey = params.password.trim();
+        if (adminKey) {
+          const resp = await fetch('/rag-api/api/v1/kbs', {
+            headers: { 'X-Admin-Key': adminKey },
+          });
+          if (resp.ok) {
+            localStorage.setItem('huida_admin_key', adminKey);
+            const profile: GatewayUserProfile = {
+              username: params.username || 'admin',
+              role: 'ROLE_ADMIN',
+              allowed_departments: ['*'],
+              max_security_level: 3,
+              can_approve: true,
+            };
+            this.applyGatewaySession(`rag-admin-${Date.now()}`, profile);
+            return { code: ResultEnum.SUCCESS, message: '' };
+          }
+        }
         return {
           code: ResultEnum.ERROR,
-          message: error instanceof Error ? error.message : '登录失败',
+          message: gatewayError instanceof Error ? gatewayError.message : '登录失败',
         };
       }
     },
     async getInfo() {
-      const profile = await fetchGatewayMe();
-      this.applyProfile(profile);
-      const ex = 7 * 24 * 60 * 60;
-      storage.set(CURRENT_USER, { ...profile }, ex);
-      return { ...profile, permissions: this.permissions };
+      try {
+        const profile = await fetchGatewayMe();
+        this.applyProfile(profile);
+        const ex = 7 * 24 * 60 * 60;
+        storage.set(CURRENT_USER, { ...profile }, ex);
+        return { ...profile, permissions: this.permissions };
+      } catch (error) {
+        const adminKey = localStorage.getItem('huida_admin_key');
+        if (!adminKey) throw error;
+        const profile: GatewayUserProfile = {
+          username: this.username || 'admin',
+          role: 'ROLE_ADMIN',
+          allowed_departments: ['*'],
+          max_security_level: 3,
+          can_approve: true,
+        };
+        this.applyProfile(profile);
+        const ex = 7 * 24 * 60 * 60;
+        storage.set(CURRENT_USER, { ...profile }, ex);
+        return { ...profile, permissions: this.permissions };
+      }
     },
     async logout() {
       clearGatewaySession();
+      localStorage.removeItem('huida_admin_key');
       this.setPermissions([]);
       this.setUserInfo({ username: '', email: '' });
       this.setToken('');
