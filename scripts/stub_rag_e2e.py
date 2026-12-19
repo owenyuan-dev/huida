@@ -18,7 +18,22 @@ from typing import Any
 import httpx
 
 ROOT = Path(__file__).resolve().parent.parent
-DEMO_DIR = ROOT / "data" / "demo_policies"
+
+
+def _demo_dir() -> Path:
+    candidates = [
+        Path(os.getenv("DEMO_POLICY_DIR", "")) if os.getenv("DEMO_POLICY_DIR") else None,
+        Path("/app/data/demo_policies"),
+        Path.cwd() / "data" / "demo_policies",
+        ROOT / "data" / "demo_policies",
+    ]
+    for candidate in candidates:
+        if candidate and candidate.is_dir():
+            return candidate
+    return ROOT / "data" / "demo_policies"
+
+
+DEMO_DIR = _demo_dir()
 
 
 @dataclass(frozen=True)
