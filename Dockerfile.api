@@ -38,6 +38,7 @@ RUN sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debia
     && apt-get update && apt-get install -y --no-install-recommends \
         libpq5 \
         curl \
+        gosu \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --system --gid 10001 huida \
     && useradd --system --uid 10001 --gid huida --home-dir /app --shell /usr/sbin/nologin huida
@@ -50,7 +51,10 @@ COPY --from=builder --chown=huida:huida /app/mcp_server /app/mcp_server
 RUN mkdir -p /app/data/uploads /app/data/cache /app/eval/results \
     && chown -R huida:huida /app/data /app/eval/results
 
-USER huida
+COPY --chown=root:root docker/api-entrypoint.sh /usr/local/bin/api-entrypoint.sh
+RUN chmod 0755 /usr/local/bin/api-entrypoint.sh
+
+ENTRYPOINT ["/usr/local/bin/api-entrypoint.sh"]
 
 EXPOSE 8000
 
