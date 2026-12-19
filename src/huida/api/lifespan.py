@@ -36,6 +36,9 @@ async def lifespan(_app: FastAPI):
     repo = DatabaseRepository(settings.database_url)
     repo.open()
     repo.init_schema()
+    stale_count = repo.fail_inflight_documents()
+    if stale_count:
+        logger.warning("Marked %d interrupted document(s) as failed after restart", stale_count)
 
     state.repo = repo
     state.ingestion = IngestionPipeline(settings=settings, repo=repo)

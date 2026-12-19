@@ -7,6 +7,9 @@
 import type { CitationItem } from './rag';
 import { getGatewayAuthHeader, parseErrorDetail } from '@/lib/http';
 import { consumeSse } from '@/lib/sse';
+import type { components } from './openapi';
+
+type ApiAgentStreamRequest = components['schemas']['AgentStreamRequest'];
 
 const GATEWAY_BASE = '/gateway-api/api/gateway';
 const RAG_DIRECT_BASE = '/rag-api/api/v1';
@@ -308,11 +311,8 @@ export async function retryResumeApproval(approvalId: string): Promise<ApprovalR
   return (await resp.json()) as ApprovalResolveResponse;
 }
 
-export interface AgentStreamRequestPayload {
-  query: string;
-  thread_id?: string;
-  kb_ids?: number[] | null;
-}
+export type AgentStreamRequestPayload = Partial<ApiAgentStreamRequest> &
+  Pick<ApiAgentStreamRequest, 'query'>;
 
 export async function streamAgentCopilot(
   payload: AgentStreamRequestPayload,

@@ -5,7 +5,7 @@
 
 {$KB_DOMAIN} {
 	# P0 安全红线：边缘层阻断 /internal/*（含 /rag-api 前缀），只允许容器内网直连
-	@internal path_regexp internal (?i)^/(?:(?:rag-api|gateway-api)/)?internal(?:/.*)?$
+	@internal path_regexp internal (?i)^/(?:(?:rag-api|gateway-api)/)?(?:internal|actuator|metrics)(?:/.*)?$
 	handle @internal {
 		respond "Forbidden" 403
 	}

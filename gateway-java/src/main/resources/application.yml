@@ -36,3 +36,22 @@ gateway:
 logging:
   level:
     com.huida.gateway: INFO
+
+management:
+  defaults:
+    metrics:
+      export:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+    prometheus:
+      enabled: true
+  metrics:
+    tags:
+      application: huida-gateway

@@ -5,12 +5,14 @@ from __future__ import annotations
 import asyncio
 import logging
 import random
+import time
 from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
 from openai import AsyncOpenAI, OpenAI
 
 from huida.config import ProviderName, Settings
+from huida.observability.metrics import LLM_LATENCY_SECONDS, LLM_TOKENS_TOTAL
 from huida.providers.retry import is_retryable, retry_on_transient
 from huida.providers.stub import stub_chat_answer, stub_stream_tokens
 
@@ -51,8 +53,13 @@ class LLMProvider:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> str:
+        started = time.perf_counter()
         if self._stub:
-            return stub_chat_answer(messages)
+            answer = stub_chat_answer(messages)
+            LLM_LATENCY_SECONDS.labels(self.provider, self.model, "sync_chat").observe(
+                time.perf_counter() - started
+            )
+            return answer
         resp = retry_on_transient(
             lambda: self._client.chat.completions.create(
                 model=self.model,
@@ -75,6 +82,15 @@ class LLMProvider:
                 op_name="llm_chat_retry_length",
             )
             content = (retry_resp.choices[0].message.content or "").strip()
+            resp = retry_resp
+        usage = getattr(resp, "usage", None)
+        if usage is not None:
+            LLM_TOKENS_TOTAL.labels(self.provider, self.model, "total").inc(
+                int(getattr(usage, "total_tokens", 0) or 0)
+            )
+        LLM_LATENCY_SECONDS.labels(self.provider, self.model, "sync_chat").observe(
+            time.perf_counter() - started
+        )
         return content
 
     def stream_chat(
@@ -83,8 +99,16 @@ class LLMProvider:
         temperature: float = 0.1,
         max_tokens: int = 4096,
     ) -> Iterator[str]:
+        started = time.perf_counter()
+        chunks = 0
         if self._stub:
-            yield from stub_stream_tokens(stub_chat_answer(messages))
+            for token in stub_stream_tokens(stub_chat_answer(messages)):
+                chunks += 1
+                yield token
+            LLM_TOKENS_TOTAL.labels(self.provider, self.model, "stream_chunk").inc(chunks)
+            LLM_LATENCY_SECONDS.labels(self.provider, self.model, "sync_stream").observe(
+                time.perf_counter() - started
+            )
             return
         stream = retry_on_transient(
             lambda: self._client.chat.completions.create(
@@ -96,13 +120,20 @@ class LLMProvider:
             ),
             op_name="llm_stream_chat",
         )
-        with stream:
-            for chunk in stream:
-                if not chunk.choices:
-                    continue
-                delta = chunk.choices[0].delta
-                if delta and delta.content:
-                    yield delta.content
+        try:
+            with stream:
+                for chunk in stream:
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if delta and delta.content:
+                        chunks += 1
+                        yield delta.content
+        finally:
+            LLM_TOKENS_TOTAL.labels(self.provider, self.model, "stream_chunk").inc(chunks)
+            LLM_LATENCY_SECONDS.labels(self.provider, self.model, "sync_stream").observe(
+                time.perf_counter() - started
+            )
 
     def _get_async_client(self) -> AsyncOpenAI:
         if self._async_client is None:
@@ -120,9 +151,16 @@ class LLMProvider:
         max_tokens: int = 4096,
     ) -> AsyncIterator[str]:
         """真正的异步 Token 级流式生成：不占用事件循环线程，逐 token yield。"""
+        started = time.perf_counter()
+        chunks = 0
         if self._stub:
             for token in stub_stream_tokens(stub_chat_answer(messages)):
+                chunks += 1
                 yield token
+            LLM_TOKENS_TOTAL.labels(self.provider, self.model, "stream_chunk").inc(chunks)
+            LLM_LATENCY_SECONDS.labels(self.provider, self.model, "async_stream").observe(
+                time.perf_counter() - started
+            )
             return
         client = self._get_async_client()
         last_exc: Exception | None = None
@@ -152,13 +190,20 @@ class LLMProvider:
         if stream is None:
             assert last_exc is not None
             raise last_exc
-        async with stream:
-            async for chunk in stream:
-                if not chunk.choices:
-                    continue
-                delta = chunk.choices[0].delta
-                if delta and delta.content:
-                    yield delta.content
+        try:
+            async with stream:
+                async for chunk in stream:
+                    if not chunk.choices:
+                        continue
+                    delta = chunk.choices[0].delta
+                    if delta and delta.content:
+                        chunks += 1
+                        yield delta.content
+        finally:
+            LLM_TOKENS_TOTAL.labels(self.provider, self.model, "stream_chunk").inc(chunks)
+            LLM_LATENCY_SECONDS.labels(self.provider, self.model, "async_stream").observe(
+                time.perf_counter() - started
+            )
 
     async def aclose(self) -> None:
         """释放异步 HTTP 连接池（生命周期结束时调用）。"""

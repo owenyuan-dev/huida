@@ -44,3 +44,16 @@ def test_production_rejects_insecure_defaults(overrides: dict[str, object], expe
 
 def test_development_skips_production_guard() -> None:
     Settings(app_env="development").validate_production()
+
+
+def test_widget_suggested_questions_are_config_driven() -> None:
+    assert Settings(widget_suggested_questions="").suggested_questions() == []
+    assert Settings(widget_suggested_questions='["年假制度", "退款审批"]').suggested_questions() == [
+        "年假制度",
+        "退款审批",
+    ]
+    assert Settings(widget_suggested_questions="年假制度|退款审批\n库存查询").suggested_questions() == [
+        "年假制度",
+        "退款审批",
+        "库存查询",
+    ]

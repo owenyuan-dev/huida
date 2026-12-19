@@ -134,7 +134,7 @@ def build_agent_router(service_getter: Callable[[], AgentService]) -> APIRouter:
             settings=settings,
         )
         if not (trusted_internal or trusted_admin):
-            enforce_public_quota(request, kind="chat")
+            await enforce_public_quota(request, kind="chat")
         allowed_depts = resolve_allowed_departments(
             body_departments=body.allowed_departments,
             header_departments=x_allowed_departments,

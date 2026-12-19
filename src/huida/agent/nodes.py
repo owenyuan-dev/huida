@@ -16,6 +16,7 @@ from huida.agent.router import RouteDecision, classify_intent
 from huida.agent.state import AgentState
 from huida.agent.synthesis import update_history_summary
 from huida.generation.chat import build_citation_context
+from huida.observability.metrics import AGENT_REFUSALS_TOTAL
 from huida.retrieval.engine import RetrievalEngine
 from huida.text2sql.executor import Text2SQLExecutor
 
@@ -205,6 +206,8 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
                 f"[{top['ref_index']}] {top['filename']}（第 {top['page_no']} 页）："
                 f"{str(top['snippet'])[:200]}"
             )
+        if trace.is_refused:
+            AGENT_REFUSALS_TOTAL.labels(intent=state.get("intent", "unknown")).inc()
         return {
             "step_count": step,
             "rag_citations": citations,

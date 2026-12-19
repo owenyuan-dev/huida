@@ -18,7 +18,7 @@ from docx.oxml.text.paragraph import CT_P
 from docx.table import Table
 from docx.text.paragraph import Paragraph
 
-from huida.providers.ocr import OCRProvider
+from huida.providers.ocr import PageOCREngine
 
 ParseEngine = Literal["pymupdf", "vision_ocr", "smart_auto"]
 ProgressCallback = Callable[[int, int, int], None]  # (processed_pages, total_pages, ocr_pages)
@@ -259,7 +259,7 @@ def _parse_xlsx(file_path: Path, on_progress: ProgressCallback | None = None) ->
 def parse_document(
     file_path: Path,
     parse_engine: ParseEngine = "smart_auto",
-    ocr_provider: OCRProvider | None = None,
+    ocr_provider: PageOCREngine | None = None,
     max_pages: int | None = None,
     ocr_workers: int = 4,
     batch_size: int = 8,
@@ -332,7 +332,7 @@ def _parse_pdf_pymupdf(
 
 def _parse_pdf_streaming_batched(
     file_path: Path,
-    ocr_provider: OCRProvider,
+    ocr_provider: PageOCREngine,
     *,
     smart_route: bool,
     max_pages: int | None = None,

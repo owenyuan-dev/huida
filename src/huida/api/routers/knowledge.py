@@ -83,6 +83,7 @@ def build_knowledge_router() -> APIRouter:
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         _verify_admin_or_internal(x_admin_key, authorization, x_internal_token)
+        state.repo.fail_stale_documents()
         return {"items": state.repo.list_documents(kb_id=kb_id)}
 
     @router.post("/api/v1/documents/upload")
@@ -194,6 +195,7 @@ def build_knowledge_router() -> APIRouter:
         x_internal_token: Annotated[str | None, Header()] = None,
     ) -> dict[str, Any]:
         _verify_admin_or_internal(x_admin_key, authorization, x_internal_token)
+        state.repo.fail_stale_documents()
         row = state.repo.get_document_status(doc_id)
         if row is None:
             raise HTTPException(status_code=404, detail="文档不存在")
@@ -219,6 +221,37 @@ def build_knowledge_router() -> APIRouter:
         if data is None:
             raise HTTPException(status_code=404, detail="文档不存在")
         return data
+
+    @router.post("/api/v1/documents/{doc_id}/retry")
+    def retry_document(
+        doc_id: int,
+        background_tasks: BackgroundTasks,
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        """一键重试失败/中断的文档解析任务；原始文件不存在时要求重新上传。"""
+        _verify_admin_key(x_admin_key, authorization)
+        state.repo.fail_stale_documents()
+        row = state.repo.get_document_for_retry(doc_id)
+        if row is None:
+            raise HTTPException(status_code=404, detail="文档不存在")
+        if row.get("status") != "failed":
+            raise HTTPException(status_code=409, detail=f"仅失败文档可重试，当前状态: {row.get('status')}")
+        storage_path = str(row.get("storage_path") or "").strip()
+        if not storage_path or not Path(storage_path).is_file():
+            raise HTTPException(status_code=400, detail="原始文件不存在，请重新上传文档")
+
+        state.repo.update_document_status(doc_id=doc_id, status="processing", error_message="")
+        background_tasks.add_task(
+            state.ingestion.process_document,
+            doc_id=doc_id,
+            kb_id=int(row["kb_id"]),
+            file_path=Path(storage_path),
+            filename=str(row["filename"]),
+            parse_engine=str(row["parse_engine"]),
+            chunk_strategy=str(row["chunk_strategy"]),
+        )
+        return {"document_id": doc_id, "status": "processing", "retried": True}
 
     @router.delete("/api/v1/documents/{doc_id}")
     def delete_document(

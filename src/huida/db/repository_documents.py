@@ -200,6 +200,42 @@ class DocumentsMixin:
             )
             conn.commit()
 
+    def get_document_for_retry(self, doc_id: int) -> dict[str, Any] | None:
+        sql = """
+        SELECT id, kb_id, filename, storage_path, parse_engine, chunk_strategy, status
+        FROM documents
+        WHERE id = %s
+        """
+        with self.pool.connection() as conn:
+            row = conn.execute(sql, (doc_id,)).fetchone()
+            return dict(row) if row else None
+
+    def fail_inflight_documents(self, *, reason: str = "服务重启导致解析中断，请重试") -> int:
+        """启动自愈：进程重启后所有 processing/indexing 文档的工作线程已丢失，统一标记失败。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed', error_message = %s
+        WHERE status IN ('processing', 'indexing')
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (reason,))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
+    def fail_stale_documents(self, *, stale_minutes: int = 60) -> int:
+        """运行时兜底：解析状态长时间未推进时标记失败，允许管理员一键重试。"""
+        sql = """
+        UPDATE documents
+        SET status = 'failed',
+            error_message = '解析任务超过 %s 分钟未完成，已标记失败，请重试'
+        WHERE status IN ('processing', 'indexing')
+          AND created_at < NOW() - make_interval(mins => %s)
+        """
+        with self.pool.connection() as conn:
+            cursor = conn.execute(sql, (stale_minutes, stale_minutes))
+            conn.commit()
+            return int(getattr(cursor, "rowcount", 0) or 0)
+
     def get_document_status(self, doc_id: int) -> dict[str, Any] | None:
         sql = """
         SELECT d.id, d.kb_id, d.filename, d.page_count, d.processed_pages, d.ocr_pages,

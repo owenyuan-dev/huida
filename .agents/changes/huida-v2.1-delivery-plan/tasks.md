@@ -3,7 +3,7 @@
 > **进度事实源**：本文件。每完成一项勾选；跨会话续做以此为准。
 > **WIP 限制**：同一时间只允许一个任务处于 `in-progress`；当前 Wave 通过门禁后再启动下一 Wave。
 > **任务编号**：与 [`docs/DEVELOPMENT-PLAN.md`](../../../docs/DEVELOPMENT-PLAN.md) 一致。
-> **当前焦点**：Wave 4 — 生产可靠性与契约闭环。
+> **当前焦点**：Wave 5 — 发布候选与开源门面。
 
 ## 进度总览
 
@@ -13,7 +13,7 @@
 | 1 | 5 | 5 | completed |
 | 2 | 2 | 2 | completed |
 | 3 | 4 | 4 | completed |
-| 4 | 5 | 0 | pending |
+| 4 | 5 | 5 | completed |
 | 5 | 4 | 0 | pending |
 | 6 | 8 | 0 | pending |
 
@@ -105,28 +105,28 @@
 
 ## Wave 4 — 生产可靠性与契约闭环
 
-- [ ] **HU-40 `public_guard.py` 同步 Redis 迁移为 `redis.asyncio`**（S；依赖：HU-01）
+- [x] **HU-40 `public_guard.py` 同步 Redis 迁移为 `redis.asyncio`**（S；依赖：HU-01）
   - 验收：async 路由零同步阻塞 IO。
   - 范围：`src/huida/api/public_guard.py`。
-- [ ] **HU-41 文档解析 `processing` 状态启动自愈/重试**（S/M；依赖：HU-40；风险：High Risk）
+- [x] **HU-41 文档解析 `processing` 状态启动自愈/重试**（S/M；依赖：HU-40；风险：High Risk）
   - 验收：容器重启后不永久卡死；超时可标记并一键重试。
   - 范围：`src/huida/api/lifespan.py`、文档状态表、恢复扫描。
-- [ ] **HU-42 前后端契约与依赖卫生清理**（S/M；依赖：HU-01）
+- [x] **HU-42 前后端契约与依赖卫生清理**（S/M；依赖：HU-01）
   - 验收：Web 消费 `openapi.d.ts`；移除模板元数据与死依赖（含 `mcp_server` 残留）；挂件 `suggested_questions` 改为配置驱动。
   - 范围：`web/src/api/rag.ts`、`agent.ts`、`web/package.json`、`pyproject.toml`、`mcp_server/pyproject.toml`。
-- [ ] **HU-43 Prometheus 指标最小闭环（合并 `V2.1-C4` + `H-A4`）**（M；依赖：HU-01）
+- [x] **HU-43 Prometheus 指标最小闭环（合并 `V2.1-C4` + `H-A4`）**（M；依赖：HU-01）
   - 验收：Java Actuator/Micrometer + Python instrumentator；两端 `/metrics` 200；错误率/延迟/Token/拒答/限流可抓取；`deploy/` 有最小抓取示例与阈值文档。
   - 范围：`gateway-java/pom.xml`、`src/huida/`、`deploy/`。
-- [ ] **HU-44 离线 OCR 解析扩展点与 Docling 可行性验证**（S；依赖：HU-01）
+- [x] **HU-44 离线 OCR 解析扩展点与 Docling 可行性验证**（S；依赖：HU-01）
   - 验收：`providers/ocr.py` 契约明确；离线方案有结论。
   - 范围：`src/huida/providers/ocr.py`、`docs/notes/`。
 
 ### Wave 4 门禁
 
-- [ ] async 路由无同步 Redis 调用。
-- [ ] 解析任务重启后可恢复或标记失败。
-- [ ] 两端 `/metrics` 200，compose 示例可抓取。
-- [ ] 契约生成类型被实际消费，死依赖清零。
+- [x] async 路由无同步 Redis 调用。
+- [x] 解析任务重启后可恢复或标记失败。
+- [x] 两端 `/metrics` 200，compose 示例可抓取。
+- [x] 契约生成类型被实际消费，死依赖清零。
 
 ---
 
@@ -220,7 +220,13 @@
 | 2026-12-19 | HU-32 | ✅ 完成 | Python/Java 线程查询 + Vue 3s 轮询；跨角色批准/驳回 E2E 均拿到终态 |
 | 2026-12-19 | HU-33 | ✅ 完成 | 夜间全栈 HITL 工作流落仓，Summary + 14 天产物；连续多日证据待日程累积 |
 | 2026-12-19 | Wave 3 门禁 | ✅ PASS | Ruff、Pytest(145, 67.86%)、Maven、Web、Stub RAG E2E、Live 30/30、跨角色 HITL 全绿；见 `wave3-review.md` |
+| 2026-12-19 | HU-40 | ✅ 完成 | public_guard 迁移 redis.asyncio；chat/contact/agent 路由 await + threadpool |
+| 2026-12-19 | HU-41 | ✅ 完成 | 启动标记中断文档失败 + 超时扫描 + 一键重试 API/前端 |
+| 2026-12-19 | HU-42 | ✅ 完成 | OpenAPI 类型消费；移除模板元数据/死依赖；挂件问题配置驱动 |
+| 2026-12-19 | HU-43 | ✅ 完成 | Java Actuator + Python /metrics；限流/Token/拒答指标与 deploy 抓取示例 |
+| 2026-12-19 | HU-44 | ✅ 完成 | PageOCREngine 协议 + Docling 离线适配器 + 可行性结论 |
+| 2026-12-19 | Wave 4 门禁 | ✅ PASS | Ruff、Pytest(152, 67.95%)、Maven、Web build、两端 metrics、边缘配置全绿；见 `wave4-review.md` |
 
 ## 当前阻塞
 
-- 暂无。下一步：HU-40。HU-33 连续多日夜间证据待 CI 日程累积。
+- 暂无。下一步：HU-50。HU-33 连续多日夜间证据待 CI 日程累积。

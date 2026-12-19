@@ -16,7 +16,13 @@ import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@SpringBootTest(
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
+        properties = {
+                "management.defaults.metrics.export.enabled=true",
+                "management.prometheus.metrics.export.enabled=true"
+        }
+)
 @AutoConfigureWebTestClient
 class GatewaySecurityTests {
 
@@ -99,5 +105,15 @@ class GatewaySecurityTests {
                 .exchange()
                 .expectStatus().isForbidden()
                 .expectHeader().value("X-Request-ID", val -> assertThat(val).doesNotContain("\""));
+    }
+
+    @Test
+    void prometheusEndpointExposesJvmAndHttpMetrics() {
+        webTestClient.get()
+                .uri("/actuator/prometheus")
+                .exchange()
+                .expectStatus().isOk()
+                .expectBody(String.class)
+                .value(body -> assertThat(body).contains("jvm_"));
     }
 }

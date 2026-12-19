@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 from functools import lru_cache
 from typing import Literal
@@ -45,6 +46,8 @@ class Settings(BaseSettings):
     embedding_provider: ProviderName = "dashscope"
     rerank_provider: ProviderName = "dashscope"
     ocr_provider: ProviderName = "dashscope"
+    # 离线 OCR 扩展点：cloud = 云端多模态；docling = 本地 Docling 适配器（需单独安装）
+    ocr_engine: Literal["cloud", "docling"] = "cloud"
     judge_provider: ProviderName = "dashscope"
 
     # 火山方舟 Agent Plan（订阅包月：LLM / 异源裁判 / 多模态 Embedding / 视觉 OCR 均已实测 200 OK）
@@ -101,6 +104,8 @@ class Settings(BaseSettings):
     widget_welcome: str = "您好！我是企业知识库智能助手，可为您精准解答制度、产品手册与技术问题（附原文页码溯源）。"
     widget_api_key: str = ""
     admin_api_key: str = ""
+    # 挂件推荐问题：支持 JSON 数组或 `|` 分隔字符串，留空则不展示推荐问题
+    widget_suggested_questions: str = ""
 
     # 公网嵌入式客服：服务端固定公开知识库，忽略前端传入的 kb_ids
     public_widget_kb_ids: str = ""
@@ -181,6 +186,20 @@ class Settings(BaseSettings):
             if item.isdigit():
                 ids.append(int(item))
         return ids
+
+    def suggested_questions(self) -> list[str]:
+        """解析配置驱动的挂件推荐问题，移除任何硬编码演示语料。"""
+        raw = (self.widget_suggested_questions or "").strip()
+        if not raw:
+            return []
+        if raw.startswith("["):
+            try:
+                parsed = json.loads(raw)
+            except json.JSONDecodeError:
+                parsed = None
+            if isinstance(parsed, list):
+                return [str(item).strip() for item in parsed if str(item).strip()]
+        return [item.strip() for item in raw.replace("\n", "|").split("|") if item.strip()]
 
     def public_kb_ids(self, language: str | None = None) -> list[int]:
         """按语言优先返回公开知识库；未配置语言分库时回退到合并列表。"""

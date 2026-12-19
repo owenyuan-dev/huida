@@ -36,7 +36,6 @@
     "@alova/mock": "^2.0.22",
     "@vicons/antd": "^0.13.0",
     "@vicons/ionicons5": "^0.13.0",
-    "@vueup/vue-quill": "^1.2.0",
     "@vueuse/core": "^15.0.0",
     "alova": "^3.5.5",
     "date-fns": "^4.4.0",
@@ -111,24 +110,16 @@
     }
   },
   "keywords": [
+    "ai",
+    "rag",
+    "enterprise",
+    "knowledge-base",
+    "text2sql",
+    "hitl",
     "vue",
-    "naive-ui",
-    "naive-ui-admin",
-    "vue3",
-    "ts",
-    "tsx",
-    "admin",
     "typescript"
   ],
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/jekip/naive-ui-admin.git"
-  },
   "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/jekip/naive-ui-admin/issues"
-  },
-  "homepage": "https://github.com/jekip/naive-ui-admin",
   "engines": {
     "node": ">=20.19.0",
     "pnpm": ">=10"

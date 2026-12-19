@@ -207,6 +207,7 @@
     getDocumentChunks,
     listDocuments,
     listKbs,
+    retryDocument,
     uploadDocument,
     type ChunkStrategy,
     type DocumentChunksResponse,
@@ -232,6 +233,7 @@
   const documents = ref<DocumentItem[]>([]);
   const docSearch = ref('');
   const loadingDocs = ref(false);
+  const retryingId = ref<number | null>(null);
   const activeUploads = ref(0);
 
   const showCreateModal = ref(false);
@@ -366,7 +368,7 @@
     {
       title: '操作',
       key: 'actions',
-      width: 170,
+      width: 230,
       render: (row) =>
         h(NSpace, { size: 'small' }, () => [
           h(
@@ -374,6 +376,19 @@
             { size: 'tiny', type: 'primary', secondary: true, onClick: () => openChunks(row.id) },
             () => '切片预览'
           ),
+          row.status === 'failed'
+            ? h(
+                NButton,
+                {
+                  size: 'tiny',
+                  type: 'warning',
+                  secondary: true,
+                  loading: retryingId.value === row.id,
+                  onClick: () => handleRetry(row),
+                },
+                () => '重试解析'
+              )
+            : null,
           h(
             NPopconfirm,
             { onPositiveClick: () => handleDelete(row.id) },
@@ -499,6 +514,19 @@
       message.error(err?.message || '获取切片详情失败');
     } finally {
       loadingChunks.value = false;
+    }
+  }
+
+  async function handleRetry(row: DocumentItem) {
+    retryingId.value = row.id;
+    try {
+      await retryDocument(row.id);
+      message.success(`已重新提交《${row.filename}》解析任务`);
+      await refreshAll(true);
+    } catch (err: any) {
+      message.error(`重试失败：${err?.message || err}`);
+    } finally {
+      retryingId.value = null;
     }
   }
 
