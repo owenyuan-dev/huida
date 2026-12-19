@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+import asyncio
+import logging
+import random
+from collections.abc import AsyncIterator, Iterator
 from typing import Any
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 
 from huida.config import ProviderName, Settings
-from huida.providers.retry import retry_on_transient
+from huida.providers.retry import is_retryable, retry_on_transient
+
+logger = logging.getLogger(__name__)
 
 
 class LLMProvider:
@@ -26,7 +31,9 @@ class LLMProvider:
         api_key, base_url, model = settings.get_llm_config(provider, for_judge=for_judge)
         self.model = model
         self.base_url = base_url
-        self._client = OpenAI(api_key=api_key or "missing-key", base_url=base_url, timeout=120.0)
+        self._api_key = api_key or "missing-key"
+        self._client = OpenAI(api_key=self._api_key, base_url=base_url, timeout=120.0)
+        self._async_client: AsyncOpenAI | None = None
 
     def chat(
         self,
@@ -81,3 +88,61 @@ class LLMProvider:
                 delta = chunk.choices[0].delta
                 if delta and delta.content:
                     yield delta.content
+
+    def _get_async_client(self) -> AsyncOpenAI:
+        if self._async_client is None:
+            self._async_client = AsyncOpenAI(
+                api_key=self._api_key,
+                base_url=self.base_url,
+                timeout=120.0,
+            )
+        return self._async_client
+
+    async def async_stream_chat(
+        self,
+        messages: list[dict[str, Any]],
+        temperature: float = 0.1,
+        max_tokens: int = 4096,
+    ) -> AsyncIterator[str]:
+        """真正的异步 Token 级流式生成：不占用事件循环线程，逐 token yield。"""
+        client = self._get_async_client()
+        last_exc: Exception | None = None
+        stream = None
+        for attempt in range(1, 4):
+            try:
+                stream = await client.chat.completions.create(
+                    model=self.model,
+                    messages=messages,
+                    temperature=temperature,
+                    max_tokens=max_tokens,
+                    stream=True,
+                )
+                break
+            except Exception as exc:
+                last_exc = exc
+                if attempt >= 3 or not is_retryable(exc):
+                    raise
+                delay = 0.6 * (2 ** (attempt - 1)) + random.uniform(0.0, 0.25)
+                logger.warning(
+                    "llm_async_stream_chat failed (attempt %d/3): %s; retrying in %.2fs",
+                    attempt,
+                    exc,
+                    delay,
+                )
+                await asyncio.sleep(delay)
+        if stream is None:
+            assert last_exc is not None
+            raise last_exc
+        async with stream:
+            async for chunk in stream:
+                if not chunk.choices:
+                    continue
+                delta = chunk.choices[0].delta
+                if delta and delta.content:
+                    yield delta.content
+
+    async def aclose(self) -> None:
+        """释放异步 HTTP 连接池（生命周期结束时调用）。"""
+        if self._async_client is not None:
+            await self._async_client.close()
+            self._async_client = None

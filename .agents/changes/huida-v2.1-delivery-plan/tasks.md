@@ -3,7 +3,7 @@
 > **进度事实源**：本文件。每完成一项勾选；跨会话续做以此为准。
 > **WIP 限制**：同一时间只允许一个任务处于 `in-progress`；当前 Wave 通过门禁后再启动下一 Wave。
 > **任务编号**：与 [`docs/DEVELOPMENT-PLAN.md`](../../../docs/DEVELOPMENT-PLAN.md) 一致。
-> **当前焦点**：Wave 2 — 真流式与路由能力。
+> **当前焦点**：Wave 3 — 证据链与 HITL 闭环。
 
 ## 进度总览
 
@@ -11,7 +11,7 @@
 | :---: | :---: | :---: | :--- |
 | 0 | 2 | 2 | completed |
 | 1 | 5 | 5 | completed |
-| 2 | 2 | 0 | pending |
+| 2 | 2 | 2 | completed |
 | 3 | 4 | 0 | pending |
 | 4 | 5 | 0 | pending |
 | 5 | 4 | 0 | pending |
@@ -64,18 +64,18 @@
 
 ## Wave 2 — 真流式与路由能力
 
-- [ ] **HU-20 注入真实 `synthesize_fn`，改造为 Token 级流式输出**（M/L；依赖：HU-10；风险：High Risk）
+- [x] **HU-20 注入真实 `synthesize_fn`，改造为 Token 级流式输出**（M/L；依赖：HU-10；风险：High Risk）
   - 验收：首字延迟改善；断连逐 Token 止损；离线模板兜底保留。
   - 范围：`src/huida/api/lifespan.py`、`src/huida/agent/service.py`、SSE。
-- [ ] **HU-21 规则未命中时增加轻量 LLM 路由兜底 + 有界多轮摘要**（S/M；依赖：HU-20）
+- [x] **HU-21 规则未命中时增加轻量 LLM 路由兜底 + 有界多轮摘要**（S/M；依赖：HU-20）
   - 验收：确定性快路径不变；模糊查询可正确分类；多轮指代可用且历史有上限。
   - 范围：`src/huida/agent/router.py`、`AgentState`。
 
 ### Wave 2 门禁
 
-- [ ] 生产 Agent 输出为真实模型 Token 流，不再按 48 字符切分。
-- [ ] 断连后停止生成；离线时仍可模板兜底。
-- [ ] 模糊查询路由与多轮上下文验收通过。
+- [x] 生产 Agent 输出为真实模型 Token 流，不再按 48 字符切分。
+- [x] 断连后停止生成；离线时仍可模板兜底。
+- [x] 模糊查询路由与多轮上下文验收通过。
 
 ---
 
@@ -212,7 +212,10 @@
 | 2026-12-19 | HU-13 | ✅ 完成 | Nginx/Caddy 阻断 /internal/*；nginx -t、caddy validate、静态断言通过 |
 | 2026-12-19 | HU-14 | ✅ 完成 | Java/Python 生产密钥启动硬校验；Java 5 + Python 7 用例 |
 | 2026-12-19 | Wave 1 门禁 | ✅ PASS | Ruff、Pytest(133, 67.06%)、Maven、Web build、Compose、边缘配置全绿；见 `wave1-review.md` |
+| 2026-12-19 | HU-20 | ✅ 完成 | AsyncOpenAI Token 流 + LangGraph custom writer + 逐 Token 断连结损；离线模板仅按行兜底 |
+| 2026-12-19 | HU-21 | ✅ 完成 | 规则未命中才走 LLM 路由；resolved_query 贯穿检索/工具；多轮摘要 1200 字符上限 |
+| 2026-12-19 | Wave 2 门禁 | ✅ PASS | Ruff、Pytest(140, 67.43%)、Mock 评测 30/30、Agent/HITL/SSE 回归全绿；见 `wave2-review.md` |
 
 ## 当前阻塞
 
-- 暂无。下一步：HU-20。
+- 暂无。下一步：HU-30。
