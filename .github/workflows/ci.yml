@@ -152,7 +152,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Trivy filesystem scan
-        uses: aquasecurity/trivy-action@v0.28.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           scan-type: fs
           scan-ref: .
@@ -192,6 +192,8 @@ jobs:
           EMBEDDING_PROVIDER: stub
           RERANK_PROVIDER: stub
           JUDGE_PROVIDER: stub
+          ADMIN_API_KEY: e2e-admin-key-123456
+          WIDGET_API_KEY: e2e-widget-key-123456
         run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
       - name: Dump stack diagnostics
         if: failure()
@@ -200,7 +202,10 @@ jobs:
           docker compose logs --tail=200
       - name: Trivy image scan (HIGH/CRITICAL)
         run: |
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest             image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress             huida-api huida-gateway huida-web
+          for image in huida-api huida-gateway huida-web; do
+            echo "Scanning $image"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 --ignore-unfixed --no-progress "$image"
+          done
 
       - name: Wait for web health
         run: |
@@ -223,7 +228,7 @@ jobs:
       - name: Run deterministic Stub RAG E2E
         run: |
           docker cp scripts/stub_rag_e2e.py huida-api:/tmp/stub_rag_e2e.py
-          docker compose exec -T api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
+          docker compose exec -T -e ADMIN_API_KEY=e2e-admin-key-123456 api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
 
       - name: Install web deps and Chromium
         working-directory: web

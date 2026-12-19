@@ -18,6 +18,9 @@ RUN pnpm run build
 # 运行阶段：Nginx 静态托管 + SSE 流式反代后端
 FROM ${NGINX_IMAGE}
 
+# 拉取 Alpine 安全补丁（基础镜像 digest 仍固定）
+RUN apk upgrade --no-cache
+
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
