@@ -26,6 +26,7 @@
    - OpenAPI 类型消费、模板元数据/死依赖清理、挂件推荐问题配置化。
    - Spring Boot 升级 4.2.0；保留 jjwt 的 Jackson 2 BOM 覆盖；Web 升级 vue-i18n/lodash。
    - 离线 OCR `PageOCREngine` 扩展点与 Docling Sidecar 结论。
+   - 检索连接池/召回线程池调优：100 VU 下 SSE P95 12450ms→1832ms，检索 P95 10013ms→951ms。
 
 ## 2. 验证结果
 
