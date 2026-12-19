@@ -8,9 +8,16 @@ ARG JRE_IMAGE=eclipse-temurin:21-jre-alpine@sha256:5d7689f47d670aca766b9503a70bc
 FROM ${MAVEN_IMAGE} AS builder
 WORKDIR /app
 COPY pom.xml .
-RUN mvn -B -q dependency:go-offline
+RUN set -eux; \
+    ok=0; \
+    for i in 1 2 3 4 5; do \
+      if mvn -B -q -Dmaven.wagon.http.retryHandler.count=5 dependency:go-offline; then ok=1; break; fi; \
+      echo "Maven dependency resolution failed (attempt $i), retrying"; \
+      sleep $((i * 10)); \
+    done; \
+    [ "$ok" = "1" ]
 COPY src ./src
-RUN mvn -B -q package -DskipTests
+RUN mvn -B -q -Dmaven.wagon.http.retryHandler.count=5 package -DskipTests
 
 FROM ${JRE_IMAGE} AS runtime
 WORKDIR /app
