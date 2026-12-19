@@ -1,6 +1,6 @@
 # 前端 Vue 3 (Naive UI Admin) 多阶段生产构建镜像
-ARG NODE_IMAGE=docker.1ms.run/library/node:22-alpine
-ARG NGINX_IMAGE=docker.1ms.run/library/nginx:1.27-alpine
+ARG NODE_IMAGE=node:22-alpine
+ARG NGINX_IMAGE=nginx:1.27-alpine
 
 FROM ${NODE_IMAGE} AS builder
 
