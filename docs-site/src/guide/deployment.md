@@ -5,7 +5,7 @@
 `docker-compose.yml` orchestrates six core containers:
 - `paradedb` (PostgreSQL 18 + pgvector + ParadeDB BM25; loads `schema.sql` and `agent_biz_schema.sql`)
 - `redis` (Redis 7 for Java Reactive Lua token-bucket limiting)
-- `gateway` (Spring Boot 4.0 WebFlux non-root image, `:8090`)
+- `gateway` (Spring Boot 4.2 WebFlux non-root image, `:8090`)
 - `api` (Python 3.12 multi-stage non-root image, `:8000`)
 - `mcp` (FastMCP business bridge, `:8020`)
 - `web` (Nginx + Vue 3, `:8088`, with zero-buffer SSE proxies for `/gateway-api/` and `/rag-api/`)

@@ -4,7 +4,7 @@
 
 参考 Onyx、RAGFlow、MaxKB 等开源企业知识库工程实践，真实企业内部知识库的核心诉求是 **数据不出内网、权限零越界、业务强一致、部署轻量化**：
 
-1. **Java 业务治理核心（`gateway-java/`，Spring Boot 4.0 WebFlux `:8090`）**：
+1. **Java 业务治理核心（`gateway-java/`，Spring Boot 4.2 WebFlux `:8090`）**：
    - 统一外部入口 BFF：JWT 鉴权、部门 RBAC 与最高密级派生（`allowed_departments`、`max_security_level`）；
    - Reactive Redis 原子 Lua 令牌桶限流（无 `.block()`，Redis 故障自动优雅降级）；
    - 核心业务表（`departments` / `products` / `orders` / `approval_tasks`）**唯一写主**，退款使用 `@Transactional(rollbackFor = Exception.class)` + `SELECT ... FOR UPDATE` 悲观锁 + `BigDecimal` + 部分唯一索引防重退；

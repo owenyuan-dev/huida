@@ -5,7 +5,7 @@
 根目录 `docker-compose.yml` 默认编排 6 个核心容器：
 - `paradedb`（PostgreSQL 18 + pgvector + ParadeDB 中文 BM25，初始化加载 `schema.sql` 与 `agent_biz_schema.sql`）
 - `redis`（Redis 7，支撑 Java Reactive Lua 原子令牌桶限流）
-- `gateway`（Spring Boot 4.0 WebFlux 非 root 镜像，`:8090`）
+- `gateway`（Spring Boot 4.2 WebFlux 非 root 镜像，`:8090`）
 - `api`（Python 3.12 多阶段非 root 镜像，`:8000`）
 - `mcp`（FastMCP 业务桥接，`:8020`）
 - `web`（Nginx + Vue 3，`:8088`，已配置 `/gateway-api/` 与 `/rag-api/` SSE 零缓冲反代）

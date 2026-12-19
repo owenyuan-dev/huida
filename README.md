@@ -7,7 +7,7 @@ Huida is a single-enterprise private AI knowledge base and business copilot plat
 ## Why Huida
 
 - **Private by design**: one deployment per enterprise, no SaaS tenant model. Department RBAC and L1/L2/L3 document security levels are enforced as SQL pre-filters before retrieval.
-- **Dual-backend separation**: Spring Boot 4.0 WebFlux owns JWT/RBAC, rate limiting, audit, and business write transactions; FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
+- **Dual-backend separation**: Spring Boot 4.2 WebFlux owns JWT/RBAC, rate limiting, audit, and business write transactions; FastAPI owns Hybrid RAG, Safe Text2SQL, and LangGraph HITL.
 - **Embeddable**: one-line Shadow DOM widget, uni-app component, and `huida-cli` batch ingestion.
 - **Air-gap ready**: switch to on-prem vLLM / Ollama through the `local_openai` provider without code changes.
 

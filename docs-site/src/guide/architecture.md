@@ -4,7 +4,7 @@
 
 Drawing on open-source enterprise knowledge-base practice (Onyx, RAGFlow, MaxKB), the core requirements are **data never leaves the intranet, permissions never cross boundaries, business writes stay consistent, and deployment stays lightweight**:
 
-1. **Java business-governance core (`gateway-java/`, Spring Boot 4.0 WebFlux `:8090`)**:
+1. **Java business-governance core (`gateway-java/`, Spring Boot 4.2 WebFlux `:8090`)**:
    - Unified BFF entry: JWT authentication, department RBAC, and maximum security-level derivation (`allowed_departments`, `max_security_level`).
    - Reactive Redis atomic Lua token-bucket rate limiting (no `.block()`; graceful degradation when Redis is unavailable).
    - Sole writer for core business tables (`departments` / `products` / `orders` / `approval_tasks`). Refunds use `@Transactional(rollbackFor = Exception.class)` + `SELECT ... FOR UPDATE` + `BigDecimal` + a partial unique index to prevent double refunds.

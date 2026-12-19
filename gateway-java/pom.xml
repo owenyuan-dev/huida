@@ -7,7 +7,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.6</version>
+        <version>4.2.0</version>
         <relativePath/>
     </parent>
 
@@ -19,14 +19,7 @@
 
     <properties>
         <java.version>17</java.version>
-        <jjwt.version>0.12.6</jjwt.version>
-        <!-- 覆盖 Spring Boot 4.0.6 管理的依赖到 2026-12 安全修复版本 -->
-        <jackson-bom.version>3.1.7</jackson-bom.version>
-        <netty.version>4.2.17.Final</netty.version>
-        <spring-framework.version>7.0.9</spring-framework.version>
-        <spring-data-bom.version>2025.1.6</spring-data-bom.version>
-        <micrometer.version>1.16.6</micrometer.version>
-        <postgresql.version>42.7.12</postgresql.version>
+        <jjwt.version>0.13.0</jjwt.version>
     </properties>
 
     <dependencyManagement>
