@@ -10,6 +10,8 @@
  *
  * 软提醒（exit 0）：
  *   - `as any`、Python async 阻塞调用、已装 flavor 专属规范、High Risk 链路提醒
+ *
+ * 默认扫描 git 变更文件；CI 可传 --all 扫描全部已跟踪文件。
  */
 import { execSync, spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
@@ -25,6 +27,7 @@ const CWD_ARG = process.argv.find(a => a.startsWith('--cwd='))?.slice('--cwd='.l
 const ROOT = CWD_ARG ? resolve(CWD_ARG) : resolve(join(__dirname, '..', '..'));
 const WARN_ONLY = process.argv.includes('--warn-only');
 const STRICT_CONTRACT = process.argv.includes('--strict-contract');
+const SCAN_ALL = process.argv.includes('--all');
 
 function runGit(args) {
   try {
@@ -35,6 +38,9 @@ function runGit(args) {
 }
 
 function getChangedFiles() {
+  if (SCAN_ALL) {
+    return runGit('ls-files').split('\n').map(f => f.trim()).filter(Boolean);
+  }
   const out = [
     runGit('diff --name-only --cached'),
     runGit('diff --name-only'),

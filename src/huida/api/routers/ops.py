@@ -14,13 +14,40 @@ from huida.api.helpers import (
 from huida.api.helpers import (
     verify_widget_key as _verify_widget_key,
 )
-from huida.api.schemas import DraftFaqRequest, IgnoreGapRequest, LearnFaqRequest, QaFeedbackRequest
+from huida.api.schemas import (
+    DraftFaqRequest,
+    IgnoreGapRequest,
+    LearnFaqRequest,
+    QaFeedbackRequest,
+    SqlGuardProbeRequest,
+)
 from huida.api.state import state
 from huida.config import get_settings
+from huida.text2sql.sql_guard import validate_readonly_sql
 
 
 def build_ops_router() -> APIRouter:
     router = APIRouter(tags=["运维与反馈"])
+
+    @router.post("/api/v1/debug/sql-guard")
+    def debug_sql_guard(
+        body: SqlGuardProbeRequest,
+        x_admin_key: Annotated[str | None, Header()] = None,
+        authorization: Annotated[str | None, Header()] = None,
+    ) -> dict[str, Any]:
+        """管理员探针：对指定 SQL 执行部署态只读/部门 ACL 守卫校验。"""
+        _verify_admin_key(x_admin_key, authorization)
+        result = validate_readonly_sql(
+            body.sql,
+            allowed_departments=body.allowed_departments,
+            max_limit=body.max_limit,
+        )
+        return {
+            "ok": result.ok,
+            "blocked": not result.ok,
+            "reason": result.reason,
+            "normalized_sql": result.normalized_sql,
+        }
 
     @router.get("/api/v1/health")
     def health() -> dict[str, Any]:

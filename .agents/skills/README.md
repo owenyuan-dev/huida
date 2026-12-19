@@ -3,7 +3,7 @@
 > 所有 Skill 统一一级平铺在 `.agents/skills/<name>/SKILL.md`，原生兼容 AAIF / Claude Code / Codex / OpenCode 自动发现。
 > 先查根 `AGENTS.md` 与 `.agents/stack-profile.json` 确认已安装的技术栈 Flavor，按任务按需读取，禁止一次性全量加载造成上下文稀释。
 
-## 1. 工作流 Skills（9 个正交 `dev-*`）
+## 1. 工作流 Skills（10 个正交 `dev-*`）
 
 | 入口 | 定位与覆盖 |
 | :--- | :--- |
@@ -16,6 +16,7 @@
 | `dev-gate` | 研发四阶段质量门禁：`dor`（开发前）/ `dod`（提测前）/ `release`（上线前）/ `retro`（迭代复盘） |
 | `dev-release` | 发版冻结、构建冒烟、受控合并打标与回滚预案 |
 | `dev-task` | 任务系统 Provider 契约入口（默认人工清单；安装 `jira` / `github-issues` 插件后自动路由） |
+| `dev-orchestrate` | 主控 + Worker 多 Agent 编排：角色映射、任务 DAG 派发、交叉评审与证据验收 |
 
 ## 2. 通用领域能力 Skills（6 个高密度自包含包）
 

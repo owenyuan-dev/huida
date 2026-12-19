@@ -28,3 +28,8 @@ pnpm-debug.log*
 *.sln
 *.sw?
 /components.d.ts
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/

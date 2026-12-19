@@ -5,6 +5,11 @@
  */
 
 import type { CitationItem } from './rag';
+import { getGatewayAuthHeader, parseErrorDetail } from '@/lib/http';
+import { consumeSse } from '@/lib/sse';
+import type { components } from './openapi';
+
+type ApiAgentStreamRequest = components['schemas']['AgentStreamRequest'];
 
 const GATEWAY_BASE = '/gateway-api/api/gateway';
 const RAG_DIRECT_BASE = '/rag-api/api/v1';
@@ -87,6 +92,19 @@ export interface AgentStreamCallbacks {
   onError?: (data: { code?: string; message: string }) => void;
 }
 
+export interface AgentThreadStatusResponse {
+  ok: boolean;
+  thread_id: string;
+  status: 'awaiting_approval' | 'completed' | 'running' | 'not_found' | 'forbidden';
+  intent?: string;
+  approval_id?: string | null;
+  approval_decision?: 'approved' | 'rejected' | null;
+  approval_reviewer?: string;
+  approval_comment?: string;
+  final_answer?: string;
+  message?: string;
+}
+
 export interface ApprovalTaskItem {
   id: string;
   departmentCode: string;
@@ -159,24 +177,7 @@ export function clearGatewaySession(): void {
 }
 
 function buildGatewayHeaders(): Record<string, string> {
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-  const jwt = getGatewayToken();
-  if (jwt) {
-    headers['Authorization'] = `Bearer ${jwt}`;
-  }
-  return headers;
-}
-
-async function parseErrorDetail(resp: Response): Promise<string> {
-  let detail = `${resp.status} ${resp.statusText}`;
-  try {
-    const err = (await resp.json()) as { message?: string; detail?: string };
-    if (err.message) detail = err.message;
-    else if (err.detail) detail = err.detail;
-  } catch {
-    // ignore JSON parse failure
-  }
-  return detail;
+  return { 'Content-Type': 'application/json', ...getGatewayAuthHeader() };
 }
 
 const APPROVER_ROLES = new Set(['ROLE_ADMIN', 'ROLE_OPS_MANAGER', 'ROLE_FINANCE']);
@@ -245,6 +246,22 @@ export async function fetchGatewayMe(): Promise<GatewayUserProfile> {
   return profile;
 }
 
+export async function getAgentThreadStatus(threadId: string): Promise<AgentThreadStatusResponse | null> {
+  const jwt = getGatewayToken();
+  if (!jwt || !threadId) return null;
+  const resp = await fetch(`${GATEWAY_BASE}/agent/threads/${encodeURIComponent(threadId)}`, {
+    headers: { Authorization: `Bearer ${jwt}` },
+  });
+  if (resp.status === 404) {
+    return { ok: false, thread_id: threadId, status: 'not_found' };
+  }
+  if (!resp.ok) {
+    handleUnauthorized(resp);
+    throw new Error(await parseErrorDetail(resp));
+  }
+  return (await resp.json()) as AgentThreadStatusResponse;
+}
+
 export async function listApprovals(
   status?: string,
   limit = 50,
@@ -294,11 +311,8 @@ export async function retryResumeApproval(approvalId: string): Promise<ApprovalR
   return (await resp.json()) as ApprovalResolveResponse;
 }
 
-export interface AgentStreamRequestPayload {
-  query: string;
-  thread_id?: string;
-  kb_ids?: number[] | null;
-}
+export type AgentStreamRequestPayload = Partial<ApiAgentStreamRequest> &
+  Pick<ApiAgentStreamRequest, 'query'>;
 
 export async function streamAgentCopilot(
   payload: AgentStreamRequestPayload,
@@ -333,41 +347,26 @@ export async function streamAgentCopilot(
     throw new Error(`智能副驾驶请求失败：${await parseErrorDetail(resp)}`);
   }
 
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
-
-  const dispatchBlock = (rawBlock: string) => {
-    const lines = rawBlock.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trim());
-      }
-    }
-    if (!dataLines.length) return;
+  await consumeSse(resp, ({ event, data }) => {
     try {
-      const parsed = JSON.parse(dataLines.join('\n')) as Record<string, unknown>;
-      if (eventName === 'step') {
+      const parsed = JSON.parse(data) as Record<string, unknown>;
+      if (event === 'step') {
         callbacks.onStep?.(parsed as { node: string; status: string; label: string; thread_id?: string });
-      } else if (eventName === 'intent') {
+      } else if (event === 'intent') {
         callbacks.onIntent?.(parsed as { intent: string; order_no?: string; wants_refund?: boolean });
-      } else if (eventName === 'citations') {
+      } else if (event === 'citations') {
         callbacks.onCitations?.(
           parsed as { citations: CitationItem[]; is_refused: boolean; policy_citation?: string }
         );
-      } else if (eventName === 'sql_result') {
+      } else if (event === 'sql_result') {
         callbacks.onSqlResult?.(parsed as unknown as AgentSqlResultEvent);
-      } else if (eventName === 'tool_result') {
+      } else if (event === 'tool_result') {
         callbacks.onToolResult?.(parsed as unknown as AgentToolResultEvent);
-      } else if (eventName === 'approval_required') {
+      } else if (event === 'approval_required') {
         callbacks.onApprovalRequired?.(parsed as unknown as AgentApprovalRequiredEvent);
-      } else if (eventName === 'delta') {
+      } else if (event === 'delta') {
         callbacks.onDelta?.(String(parsed.content ?? ''));
-      } else if (eventName === 'done') {
+      } else if (event === 'done') {
         callbacks.onDone?.(
           parsed as {
             thread_id: string;
@@ -376,7 +375,7 @@ export async function streamAgentCopilot(
             latency_ms: number;
           }
         );
-      } else if (eventName === 'error') {
+      } else if (event === 'error') {
         callbacks.onError?.({
           code: parsed.code ? String(parsed.code) : undefined,
           message: String(parsed.message || '智能副驾驶处理异常'),
@@ -385,24 +384,5 @@ export async function streamAgentCopilot(
     } catch {
       // ignore malformed SSE chunk
     }
-  };
-
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) {
-        if (block.trim()) dispatchBlock(block);
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      dispatchBlock(buffer);
-    }
-  } finally {
-    reader.releaseLock();
-  }
+  });
 }

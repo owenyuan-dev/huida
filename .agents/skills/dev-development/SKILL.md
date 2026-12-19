@@ -30,7 +30,7 @@ metadata:
    - 范围不明或存在多解时，切入 `dev-discover`（grill 模式）对齐关键决策；跨模块探查可委派 `code-researcher` 隔离上下文。
 2. **Design & Plan（方案与切片）**
    - 明确改动文件列表、契约变更与验证层级。
-   - **>3 文件 / 跨模块 / 高风险任务**必须先在 `.agents/changes/<slug>/` 落盘 `proposal.md` + `tasks.md`，确认后再写代码。
+   - **>3 文件 / 跨模块 / 高风险任务**必须先在 `.agents/changes/<slug>/` 落盘 `proposal.md` + `tasks.md`（推荐 `npm run ai:change:new <slug>`；高风险加 `-- --full` 生成 design 与 specs），确认后再写代码。
 3. **Implement（契约先行垂直切片）**
    - 全栈改动严守顺序：`Schema 迁移 → 共享契约 → 服务端实现与集成测试 → 客户端接入 → 回归`。
    - 遵守 `engineering-craft`：显式优于隐式、三次法则防过度抽象、禁止手改生成物（见 `.agents/project/conventions.md`）。

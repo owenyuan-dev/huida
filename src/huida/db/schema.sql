@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS documents (
     security_level  SMALLINT NOT NULL DEFAULT 1 CHECK (security_level BETWEEN 1 AND 3),
     parsed_markdown TEXT DEFAULT '',
     storage_path    TEXT DEFAULT '',
+    source_url      TEXT DEFAULT '',
     status          VARCHAR(32) NOT NULL DEFAULT 'pending',
     error_message   TEXT DEFAULT '',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -36,6 +37,9 @@ CREATE TABLE IF NOT EXISTS documents (
 CREATE INDEX IF NOT EXISTS idx_documents_kb_id ON documents(kb_id);
 CREATE INDEX IF NOT EXISTS idx_documents_kb_hash ON documents(kb_id, file_hash);
 CREATE INDEX IF NOT EXISTS idx_documents_kb_security ON documents(kb_id, security_level);
+
+-- 兼容已存在的旧库：增量补充 source_url 列
+ALTER TABLE documents ADD COLUMN IF NOT EXISTS source_url TEXT DEFAULT '';
 
 -- 3. 父块表（保留完整章节/段落语义，用于精排后的父块回溯）
 CREATE TABLE IF NOT EXISTS parent_chunks (
@@ -116,3 +120,29 @@ CREATE TABLE IF NOT EXISTS semantic_cache (
 CREATE INDEX IF NOT EXISTS idx_semantic_cache_kb_key ON semantic_cache(kb_ids_key);
 CREATE INDEX IF NOT EXISTS idx_semantic_cache_vec_hnsw
     ON semantic_cache USING hnsw (question_vec vector_cosine_ops);
+
+-- 7. 公网联系表单与 AI 分诊记录（联系方式 + 对话上下文 + 通知状态）
+CREATE TABLE IF NOT EXISTS contact_requests (
+    id                  BIGSERIAL PRIMARY KEY,
+    name                VARCHAR(80) NOT NULL,
+    contact             VARCHAR(120) NOT NULL,
+    message             TEXT NOT NULL,
+    transcript_json     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    page_url            VARCHAR(500) DEFAULT '',
+    language            VARCHAR(16) DEFAULT 'zh',
+    source              VARCHAR(32) NOT NULL DEFAULT 'widget',
+    status              VARCHAR(24) NOT NULL DEFAULT 'new',
+    ai_category         VARCHAR(32) DEFAULT '',
+    ai_urgency          VARCHAR(16) DEFAULT '',
+    ai_summary          TEXT DEFAULT '',
+    ai_suggested_reply  TEXT DEFAULT '',
+    ai_error            TEXT DEFAULT '',
+    notified_at         TIMESTAMPTZ,
+    ip_hash             VARCHAR(64) DEFAULT '',
+    user_agent          VARCHAR(300) DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_contact_requests_status ON contact_requests(status, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_contact_requests_created_at ON contact_requests(created_at DESC);

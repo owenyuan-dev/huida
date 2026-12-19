@@ -13,7 +13,7 @@ from huida.ingestion.chunker import ChunkStrategy, chunk_pages
 from huida.ingestion.parser import ParseEngine, parse_document
 from huida.providers.embedding import EmbeddingProvider
 from huida.providers.llm import LLMProvider
-from huida.providers.ocr import OCRProvider
+from huida.providers.ocr import PageOCREngine, build_ocr_provider
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class IngestionPipeline:
         settings: Settings,
         repo: DatabaseRepository,
         embedding_provider: EmbeddingProvider | None = None,
-        ocr_provider: OCRProvider | None = None,
+        ocr_provider: PageOCREngine | None = None,
         llm_provider: LLMProvider | None = None,
     ) -> None:
         self.settings = settings
@@ -45,6 +45,7 @@ class IngestionPipeline:
         chunk_strategy: ChunkStrategy = "parent_child",
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         """异步入库第 1 步：秒级创建文档记录并返回 document_id，避免大 PDF 上传超时。"""
         display_name = filename or file_path.name
@@ -57,6 +58,7 @@ class IngestionPipeline:
             chunk_strategy=chunk_strategy,
             storage_path=storage_path,
             security_level=security_level,
+            source_url=source_url,
         )
 
     def process_document(
@@ -75,7 +77,7 @@ class IngestionPipeline:
         try:
             ocr = self.ocr_provider
             if parse_engine in {"vision_ocr", "smart_auto"} and ocr is None:
-                ocr = OCRProvider(self.settings)
+                ocr = build_ocr_provider(self.settings)
 
             def _on_progress(processed: int, total: int, ocr_pages: int) -> None:
                 self.repo.update_document_status(
@@ -200,6 +202,7 @@ class IngestionPipeline:
         batch_size: int = 8,
         storage_path: str = "",
         security_level: int = 1,
+        source_url: str = "",
     ) -> dict[str, Any]:
         """同步全流程入库接口。"""
         display_name = filename or file_path.name
@@ -211,6 +214,7 @@ class IngestionPipeline:
             chunk_strategy=chunk_strategy,
             storage_path=storage_path,
             security_level=security_level,
+            source_url=source_url,
         )
         return self.process_document(
             doc_id=int(doc_record["id"]),

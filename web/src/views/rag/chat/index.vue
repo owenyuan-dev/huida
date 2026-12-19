@@ -149,7 +149,7 @@
                     >
                       重试
                     </n-button>
-                    <template v-if="msg.logId">
+                    <template v-if="msg.logId && canSubmitFeedback">
                       <n-button
                         size="tiny"
                         :type="msg.feedback === 1 ? 'success' : 'default'"
@@ -256,7 +256,7 @@
 </template>
 
 <script setup lang="ts">
-  import { computed, nextTick, onMounted, ref, watch } from 'vue';
+  import { computed, nextTick, onActivated, onMounted, ref, watch } from 'vue';
   import { useMessage } from 'naive-ui';
   import MarkdownIt from 'markdown-it';
   import { sanitizeHtml } from '@/utils/sanitize';
@@ -294,6 +294,17 @@
   const HISTORY_KEY = 'huida_chat_history_v1';
 
   const message = useMessage();
+  const canSubmitFeedback = ref(false);
+
+  function refreshFeedbackPermission() {
+    try {
+      canSubmitFeedback.value = Boolean(
+        localStorage.getItem('huida_admin_key') || localStorage.getItem('huida_widget_key')
+      );
+    } catch {
+      canSubmitFeedback.value = false;
+    }
+  }
   const md = new MarkdownIt({ html: false, breaks: true, linkify: true });
 
   const kbs = ref<KnowledgeBaseItem[]>([]);
@@ -584,7 +595,12 @@
     }
   }
 
+  onActivated(() => {
+    refreshFeedbackPermission();
+  });
+
   onMounted(async () => {
+    refreshFeedbackPermission();
     restorePersistedState();
     try {
       const [kbList, health] = await Promise.all([listKbs(), getHealth()]);

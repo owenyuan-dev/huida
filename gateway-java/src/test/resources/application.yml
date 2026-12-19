@@ -16,3 +16,16 @@ gateway:
     redis-enabled: false
     requests-per-minute: 60
     burst-capacity: 20
+
+management:
+  defaults:
+    metrics:
+      export:
+        enabled: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info,prometheus
+  metrics:
+    tags:
+      application: huida-gateway-test

@@ -1,8 +1,7 @@
 # AGENTS.md — AI Engineering Harness (Single Entry Point)
-
 > **单一事实源**：本文件 + `.agents/` 是项目唯一 AI 工程规范入口（遵循 AAIF `AGENTS.md` + `agentskills.io` 一级 Skill 规范）。按任务按需加载对应 Skill，避免一次性全量读取造成上下文稀释。
 
-## 1. 工作流命令路由（9 个正交 `dev-*` Skills）
+## 1. 工作流命令路由（10 个正交 `dev-*` Skills）
 
 | 任务场景 | Skill 入口 | 定位与职责 |
 | :--- | :--- | :--- |
@@ -29,20 +28,8 @@
 ## 3. 已安装技术栈专项 Skills（由 `init-template` 按实装 Flavor 动态维护）
 
 <!-- STACK_SKILLS_START -->
-- **vue-admin / `naive-ui-admin-skill`**：`.agents/skills/naive-ui-admin-skill/SKILL.md` — Use when building, refactoring, or reviewing Vue 3 + Naive UI ad…
-- **vue-admin / `vue3-typescript-skill`**：`.agents/skills/vue3-typescript-skill/SKILL.md` — Use when building, refactoring, or reviewing Vue 3.4/3.5+ TypeSc…
-- **backend-python / `python-fastapi-skill`**：`.agents/skills/python-fastapi-skill/SKILL.md` — Use when building, refactoring, or reviewing Python 3.11/3.12+ F…
-- **backend-java / `java-springboot-skill`**：`.agents/skills/java-springboot-skill/SKILL.md` — Use when writing, refactoring, or reviewing Java 17/21 and Sprin…
-- **database / `redis-cache-queue-skill`**：`.agents/skills/redis-cache-queue-skill/SKILL.md` — Use when implementing Redis caching, atomic Lua rate limiters, d…
-- **database / `relational-sql-migration-skill`**：`.agents/skills/relational-sql-migration-skill/SKILL.md` — Use when designing PostgreSQL or MySQL schemas, writing Drizzle/…
-- **fullstack / `contract-sync-skill`**：`.agents/skills/contract-sync-skill/SKILL.md` — 后端契约资产同步与消费：接口联调找端点/核对字段/查枚举与状态字典/确认契约变更/同步前端 TS 契约副本时使用
-- **fullstack / `fullstack-auth-security-skill`**：`.agents/skills/fullstack-auth-security-skill/SKILL.md` — Use when implementing authentication (JWT access/refresh rotatio…
-- **fullstack / `fullstack-contract-delivery-skill`**：`.agents/skills/fullstack-contract-delivery-skill/SKILL.md` — Use when building end-to-end fullstack features spanning databas…
-- **fullstack / `fullstack-streaming-ai-skill`**：`.agents/skills/fullstack-streaming-ai-skill/SKILL.md` — Use when building fullstack AI chat, Generative UI cards, Server…
-- **fullstack / `fullstack-testing-skill`**：`.agents/skills/fullstack-testing-skill/SKILL.md` — TypeScript 全栈 Monorepo（Fastify 5 + Drizzle + Next.js 16 + Vite A…
-- **enhancement:ai-safety / `ai-safety-governance`**：`.agents/skills/ai-safety-governance/SKILL.md` — AI 应用安全、Prompt 注入防护、结构化输出校验与 Token 成本预算治理规范（仅启用 ai-safety 增强的项目生…
+- 已安装技术栈 Skills：`.agents/stack-skills.md`（按需读取，禁止全量加载）
 <!-- STACK_SKILLS_END -->
-
 ## 4. 全局执行铁律
 
 1. **先读后写**：先查 `.agents/project/overview.md`、`.agents/project/conventions.md` 与 `.agents/memory/MEMORY.md`；跨模块 / 高风险 / >3 文件任务先在 `.agents/changes/<slug>/` 落盘 `proposal.md` + `tasks.md`。
@@ -57,8 +44,7 @@
 ```bash
 node scripts/ai-hooks/setup-adapters.mjs   # 按 stack-profile.json 的 tools 按需派生工具入口（加 --sync-memory 镜像记忆）
 node scripts/ai-hooks/doctor.mjs           # 一键体检（Node / AGENTS.md / Hooks / Adapter / 规则防漂移 / 契约）
-node scripts/ai-hooks/sync-adapters.mjs    # 校验 Adapter 一致性
-node scripts/check-ai-rules.mjs            # 校验规则防漂移
+node scripts/ai-hooks/sync-adapters.mjs && node scripts/check-ai-rules.mjs  # 校验 Adapter 与规则
 node scripts/ai-roi-report.mjs             # 生成团队级 AI 效能 ROI 报告
 ```
 <!-- GOV_COMMANDS_END -->

@@ -1,10 +1,12 @@
 import { onBeforeUnmount, reactive, ref } from 'vue';
 import { HuidaClient, type Citation } from '@huida/sdk';
+import { currentLang } from '../i18n';
 
 export interface WidgetSource {
   filename: string;
   pageNo?: number;
   similarity: number;
+  url?: string;
 }
 
 export interface WidgetMessage {
@@ -28,6 +30,23 @@ export interface UseHuidaChatOptions {
 function normalizeApiBase(raw?: string): string {
   const cleaned = (raw || '/rag-api/api/v1').trim().replace(/\/+$/, '');
   return cleaned || '/rag-api/api/v1';
+}
+
+function headingAnchor(headingPath: string): string {
+  const last = (headingPath || '').split('>').pop()?.trim() || '';
+  return last
+    .toLowerCase()
+    .replace(/[`*_~[\](){}:：，。！？、；;,.!?'"“”‘’/\\|<>]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+function citationUrl(citation: Citation): string | undefined {
+  if (!citation.source_url) return undefined;
+  if (citation.source_url.includes('#')) return citation.source_url;
+  const anchor = headingAnchor(citation.heading_path || '');
+  return anchor ? `${citation.source_url}#${anchor}` : citation.source_url;
 }
 
 export function useHuidaChat(options: UseHuidaChatOptions) {
@@ -105,6 +124,7 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
       await client.chatStream(
         {
           question,
+          language: currentLang.value === 'zh' ? 'zh' : 'en',
           kb_ids: options.getKbIds() ?? null,
           use_query_rewrite: isDeepThinkingEnabled.value,
           use_semantic_cache: true,
@@ -121,7 +141,8 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
             assistantMsg.sources = citations.map(c => ({
               filename: `${c.filename} (P.${c.page_no})`,
               pageNo: c.page_no,
-              similarity: typeof c.rerank_score === 'number' ? Math.max(0, Math.min(1, c.rerank_score)) : 0.85
+              similarity: typeof c.rerank_score === 'number' ? Math.max(0, Math.min(1, c.rerank_score)) : 0.85,
+              url: citationUrl(c)
             }));
           },
           onDelta: delta => {
@@ -159,6 +180,39 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
     abortActive();
   });
 
+  const submitContact = async (payload: {
+    name: string;
+    contact: string;
+    message: string;
+    consent: boolean;
+    website?: string;
+  }) => {
+    const base = normalizeApiBase(options.getApiEndpoint());
+    const transcript = messages.value
+      .filter(item => item.content.trim())
+      .slice(-10)
+      .map(item => ({ role: item.role, content: item.content.slice(0, 2000) }));
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const widgetKey = options.getWidgetKey();
+    if (widgetKey) headers['X-Widget-Key'] = widgetKey;
+    const response = await fetch(`${base}/contact`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        ...payload,
+        website: payload.website || '',
+        transcript,
+        page_url: typeof window !== 'undefined' ? window.location.href : '',
+        language: currentLang.value,
+        source: 'widget'
+      })
+    });
+    if (!response.ok) {
+      throw new Error(`contact_${response.status}`);
+    }
+    return response.json();
+  };
+
   return {
     messages,
     isLoading,
@@ -167,6 +221,7 @@ export function useHuidaChat(options: UseHuidaChatOptions) {
     sendMessage,
     initSession,
     clearSession,
-    abortActive
+    abortActive,
+    submitContact
   };
 }

@@ -122,6 +122,13 @@ async def test_large_refund_interrupts_and_resumes_on_approve_and_idempotent_rep
     # 确认 RAG 制度引用已随草稿传给 Java
     assert "售后退款制度.pdf" in biz.calls[0]["policy_citation"]
 
+    # HU-32：发起人可轮询到等待审批状态；跨用户轮询被拒绝
+    pending_status = await svc.get_thread_status(thread_id="th-large-approve", user_id="ops_user")
+    assert pending_status["status"] == "awaiting_approval"
+    assert pending_status["approval_id"] == "88"
+    forbidden_status = await svc.get_thread_status(thread_id="th-large-approve", user_id="rd_user")
+    assert forbidden_status["status"] == "forbidden"
+
     # Java 审批通过后回调恢复
     resumed = await svc.resume_approval(
         thread_id="th-large-approve",
@@ -134,6 +141,11 @@ async def test_large_refund_interrupts_and_resumes_on_approve_and_idempotent_rep
     assert resumed["decision"] == "approved"
     assert "审批已通过" in resumed["final_answer"]
     assert "ORD-20261205-003" in resumed["final_answer"]
+
+    completed_status = await svc.get_thread_status(thread_id="th-large-approve", user_id="ops_user")
+    assert completed_status["status"] == "completed"
+    assert completed_status["approval_decision"] == "approved"
+    assert "审批已通过" in completed_status["final_answer"]
 
     # 幂等重放恢复：不再报错，返回幂等结果
     replay = await svc.resume_approval(

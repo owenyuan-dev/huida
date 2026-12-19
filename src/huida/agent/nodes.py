@@ -3,17 +3,20 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
 from fastapi.concurrency import run_in_threadpool
+from langgraph.config import get_stream_writer
 from langgraph.types import interrupt
 
 from huida.agent.biz_client import JavaBizClient
-from huida.agent.router import classify_intent
+from huida.agent.router import RouteDecision, classify_intent
 from huida.agent.state import AgentState
+from huida.agent.synthesis import update_history_summary
 from huida.generation.chat import build_citation_context
+from huida.observability.metrics import AGENT_REFUSALS_TOTAL
 from huida.retrieval.engine import RetrievalEngine
 from huida.text2sql.executor import Text2SQLExecutor
 
@@ -22,6 +25,8 @@ logger = logging.getLogger(__name__)
 MAX_AGENT_STEPS = 8
 
 AsyncSynthesizeFn = Callable[[AgentState], Awaitable[str]]
+AsyncSynthesizeStreamFn = Callable[[AgentState], AsyncIterator[str]]
+AsyncRouteFn = Callable[[str, str], Awaitable[RouteDecision | None]]
 
 
 @dataclass
@@ -32,6 +37,8 @@ class AgentDependencies:
     text2sql_executor: Text2SQLExecutor | None = None
     biz_client: JavaBizClient | None = None
     synthesize_fn: AsyncSynthesizeFn | None = None
+    synthesize_stream_fn: AsyncSynthesizeStreamFn | None = None
+    route_fn: AsyncRouteFn | None = None
     max_context_chars: int = 8000
 
 
@@ -154,10 +161,21 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
 
     async def route_node(state: AgentState) -> dict[str, Any]:
         step = int(state.get("step_count") or 0) + 1
-        decision = classify_intent(state.get("query", ""))
+        query = state.get("query", "")
+        decision = classify_intent(query)
+        # 确定性规则未命中时，才调用轻量 LLM 兜底（不会破坏既有快路径）
+        if decision.ambiguous and deps.route_fn is not None:
+            try:
+                llm_decision = await deps.route_fn(query, state.get("history_summary") or "")
+            except Exception as exc:
+                logger.warning("LLM route fallback failed (%s); keeping rule decision.", exc.__class__.__name__)
+                llm_decision = None
+            if llm_decision is not None:
+                decision = llm_decision
         return {
             "step_count": step,
             "intent": decision.intent,
+            "resolved_query": decision.resolved_query or query,
             "extracted_order_no": decision.order_no,
             "extracted_keyword": decision.keyword,
             "wants_refund": decision.wants_refund,
@@ -171,7 +189,7 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
 
         trace = await run_in_threadpool(
             deps.retrieval_engine.retrieve,
-            state.get("query", ""),
+            state.get("resolved_query") or state.get("query", ""),
             kb_ids=state.get("kb_ids"),
             max_security_level=state.get("max_security_level", 1),
             allowed_departments=state.get("allowed_departments") or ["public"],
@@ -188,6 +206,8 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
                 f"[{top['ref_index']}] {top['filename']}（第 {top['page_no']} 页）："
                 f"{str(top['snippet'])[:200]}"
             )
+        if trace.is_refused:
+            AGENT_REFUSALS_TOTAL.labels(intent=state.get("intent", "unknown")).inc()
         return {
             "step_count": step,
             "rag_citations": citations,
@@ -202,7 +222,7 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
             return {"step_count": step, "sql_error": "数据分析引擎未启用"}
 
         res = await deps.text2sql_executor.run(
-            state.get("query", ""),
+            state.get("resolved_query") or state.get("query", ""),
             allowed_departments=state.get("allowed_departments") or ["public"],
         )
         if not res.ok:
@@ -290,7 +310,7 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
                 "pending_action": None,
             }
 
-        keyword = state.get("extracted_keyword") or state.get("query", "")
+        keyword = state.get("extracted_keyword") or state.get("resolved_query") or state.get("query", "")
         res = await deps.biz_client.check_inventory(
             keyword=keyword,
             allowed_departments=depts,
@@ -337,17 +357,58 @@ def make_nodes(deps: AgentDependencies) -> dict[str, Callable[[AgentState], Awai
 
     async def synthesize_node(state: AgentState) -> dict[str, Any]:
         step = int(state.get("step_count") or 0) + 1
-        if deps.synthesize_fn is not None and not state.get("approval_decision"):
-            try:
-                answer = await deps.synthesize_fn(state)
-                if answer and answer.strip():
-                    return {"step_count": step, "final_answer": answer.strip()}
-            except Exception as exc:
-                logger.warning("LLM synthesize_fn failed (%s); using structured fallback.", exc.__class__.__name__)
-        return {
-            "step_count": step,
-            "final_answer": _default_synthesize_answer(state),
-        }
+        try:
+            writer = get_stream_writer()
+        except Exception:
+            writer = None
+
+        def _finish(answer: str) -> dict[str, Any]:
+            return {
+                "step_count": step,
+                "final_answer": answer,
+                "history_summary": update_history_summary(
+                    state.get("history_summary") or "",
+                    state.get("query", ""),
+                    answer,
+                ),
+            }
+
+        # 检索拒答时禁止 LLM 复述问题，避免把越权关键词原样回显造成“看似泄漏”
+        if deps.retrieval_engine is not None and state.get("rag_refused") and not state.get("tool_result") and not state.get("generated_sql"):
+            return _finish(_default_synthesize_answer(state))
+
+        # 审批恢复/驳回场景由确定性状态文案兜底，禁止 LLM 改写审批结论
+        if not state.get("approval_decision"):
+            if deps.synthesize_stream_fn is not None:
+                parts: list[str] = []
+                try:
+                    async for token in deps.synthesize_stream_fn(state):
+                        if not token:
+                            continue
+                        parts.append(token)
+                        if writer is not None:
+                            writer({"type": "token", "content": token})
+                    answer = "".join(parts).strip()
+                    if answer:
+                        return _finish(answer)
+                except Exception as exc:
+                    logger.warning(
+                        "LLM synthesize_stream_fn failed (%s); using partial/structured fallback.",
+                        exc.__class__.__name__,
+                    )
+                    partial = "".join(parts).strip()
+                    if partial:
+                        return _finish(partial)
+
+            if deps.synthesize_fn is not None:
+                try:
+                    answer = await deps.synthesize_fn(state)
+                    if answer and answer.strip():
+                        return _finish(answer.strip())
+                except Exception as exc:
+                    logger.warning("LLM synthesize_fn failed (%s); using structured fallback.", exc.__class__.__name__)
+
+        return _finish(_default_synthesize_answer(state))
 
     return {
         "route": route_node,

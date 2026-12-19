@@ -26,9 +26,11 @@ export interface HuidaWidgetInitOptions {
   launcherStyle?: Record<string, string>;
   contactSupport?: {
     enabled?: boolean;
-    type?: 'text' | 'img';
+    type?: 'text' | 'img' | 'form';
     content?: string;
     label?: string;
+    title?: string;
+    hint?: string;
   };
 }
 

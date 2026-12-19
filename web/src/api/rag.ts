@@ -4,7 +4,22 @@
  * 生产期通过 Nginx 反向代理 /rag-api -> backend:8000（或 Phase 2 Spring Boot 网关）
  */
 
+import {
+  getGatewayAuthHeader,
+  getStoredCredentialHeaders,
+  hasGatewaySession,
+  requestJsonAt,
+} from '@/lib/http';
+import { consumeSse } from '@/lib/sse';
+import type { components } from './openapi';
+
+type ApiChatRequest = components['schemas']['ChatRequest'];
+type ApiDebugRetrieveRequest = components['schemas']['DebugRetrieveRequest'];
+type ApiKnowledgeBaseCreate = components['schemas']['KnowledgeBaseCreate'];
+
 const RAG_BASE = '/rag-api/api/v1';
+const GATEWAY_BASE = '/gateway-api/api/gateway';
+const ADMIN_GATEWAY_BASE = '/gateway-api/api/gateway/admin';
 
 export type RetrievalMode = 'dense' | 'bm25' | 'hybrid';
 export type ParseEngine = 'pymupdf' | 'vision_ocr' | 'smart_auto';
@@ -108,17 +123,8 @@ export interface CandidateChunkItem {
   rerank_score: number | null;
 }
 
-export interface DebugRetrieveRequest {
-  query: string;
-  kb_ids?: number[] | null;
-  retrieval_mode: RetrievalMode;
-  use_rerank: boolean;
-  top_k?: number;
-  top_n?: number;
-  refusal_threshold?: number | null;
-  max_per_doc?: number | null;
-  use_query_rewrite?: boolean;
-}
+export type DebugRetrieveRequest = Partial<ApiDebugRetrieveRequest> &
+  Pick<ApiDebugRetrieveRequest, 'query'>;
 
 export interface DebugRetrieveResponse {
   query: string;
@@ -136,20 +142,7 @@ export interface DebugRetrieveResponse {
   final_candidates: CandidateChunkItem[];
 }
 
-export interface ChatRequestPayload {
-  question: string;
-  kb_ids?: number[] | null;
-  retrieval_mode: RetrievalMode;
-  use_rerank: boolean;
-  use_parent_context: boolean;
-  top_k?: number;
-  top_n?: number;
-  refusal_threshold?: number | null;
-  max_per_doc?: number | null;
-  use_query_rewrite?: boolean;
-  use_semantic_cache?: boolean;
-  user_id?: string;
-}
+export type ChatRequestPayload = Partial<ApiChatRequest> & Pick<ApiChatRequest, 'question'>;
 
 export interface QALogItem {
   id: number;
@@ -225,39 +218,38 @@ export interface OptimizationOverviewResponse {
   suggestions: OptimizationSuggestion[];
 }
 
-function getAuthHeaders(): Record<string, string> {
-  const headers: Record<string, string> = {};
-  try {
-    const adminKey = localStorage.getItem('huida_admin_key');
-    const widgetKey = localStorage.getItem('huida_widget_key');
-    if (adminKey) headers['X-Admin-Key'] = adminKey;
-    if (widgetKey) headers['X-Widget-Key'] = widgetKey;
-  } catch {
-    // ignore storage access errors
-  }
-  return headers;
+export interface ContactTranscriptItem {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
-async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const resp = await fetch(`${RAG_BASE}${path}`, {
-    ...init,
-    headers: {
-      ...getAuthHeaders(),
-      ...(init?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
-      ...(init?.headers || {}),
-    },
-  });
-  if (!resp.ok) {
-    let detail = `${resp.status} ${resp.statusText}`;
-    try {
-      const errData = await resp.json();
-      if (errData?.detail) detail = String(errData.detail);
-    } catch {
-      // ignore parse error
-    }
-    throw new Error(detail);
-  }
-  return resp.json() as Promise<T>;
+export interface ContactRequestItem {
+  id: number;
+  name: string;
+  contact: string;
+  message: string;
+  transcript_json: ContactTranscriptItem[];
+  page_url: string;
+  language: string;
+  source: string;
+  status: 'new' | 'triaged' | 'in_progress' | 'replied' | 'closed';
+  ai_category: string;
+  ai_urgency: string;
+  ai_summary: string;
+  ai_suggested_reply: string;
+  ai_error: string;
+  notified_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  return requestJsonAt(RAG_BASE, path, init);
+}
+
+function adminRequestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const base = hasGatewaySession() ? ADMIN_GATEWAY_BASE : RAG_BASE;
+  return requestJsonAt(base, path, init);
 }
 
 export function getHealth(): Promise<HealthResponse> {
@@ -265,16 +257,16 @@ export function getHealth(): Promise<HealthResponse> {
 }
 
 export async function listKbs(): Promise<KnowledgeBaseItem[]> {
-  const res = await requestJson<{ items: KnowledgeBaseItem[] }>('/kbs');
+  const base = hasGatewaySession() ? GATEWAY_BASE : RAG_BASE;
+  const res = await requestJsonAt<{ items: KnowledgeBaseItem[] }>(base, '/kbs');
   return res.items;
 }
 
-export async function createKb(payload: {
-  name: string;
-  description?: string;
-  department_code?: string;
-}): Promise<KnowledgeBaseItem> {
-  const res = await requestJson<{ item: KnowledgeBaseItem }>('/kbs', {
+export type KnowledgeBaseCreatePayload = Partial<ApiKnowledgeBaseCreate> &
+  Pick<ApiKnowledgeBaseCreate, 'name'>;
+
+export async function createKb(payload: KnowledgeBaseCreatePayload): Promise<KnowledgeBaseItem> {
+  const res = await adminRequestJson<{ item: KnowledgeBaseItem }>('/kbs', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -283,7 +275,7 @@ export async function createKb(payload: {
 
 export async function listDocuments(kbId?: number): Promise<DocumentItem[]> {
   const query = kbId ? `?kb_id=${kbId}` : '';
-  const res = await requestJson<{ items: DocumentItem[] }>(`/documents${query}`);
+  const res = await adminRequestJson<{ items: DocumentItem[] }>(`/documents${query}`);
   return res.items;
 }
 
@@ -310,24 +302,31 @@ export async function uploadDocument(params: {
   if (params.max_pages && params.max_pages > 0) {
     form.append('max_pages', String(params.max_pages));
   }
-  return requestJson<Record<string, any>>('/documents/upload', {
+  return adminRequestJson<Record<string, any>>('/documents/upload', {
     method: 'POST',
     body: form,
   });
 }
 
 export function getDocumentChunks(docId: number): Promise<DocumentChunksResponse> {
-  return requestJson<DocumentChunksResponse>(`/documents/${docId}/chunks`);
+  return adminRequestJson<DocumentChunksResponse>(`/documents/${docId}/chunks`);
+}
+
+export function retryDocument(docId: number): Promise<{ document_id: number; status: string; retried: boolean }> {
+  return adminRequestJson<{ document_id: number; status: string; retried: boolean }>(
+    `/documents/${docId}/retry`,
+    { method: 'POST' }
+  );
 }
 
 export function deleteDocument(docId: number): Promise<{ deleted: boolean; doc_id: number }> {
-  return requestJson<{ deleted: boolean; doc_id: number }>(`/documents/${docId}`, {
+  return adminRequestJson<{ deleted: boolean; doc_id: number }>(`/documents/${docId}`, {
     method: 'DELETE',
   });
 }
 
 export function debugRetrieve(payload: DebugRetrieveRequest): Promise<DebugRetrieveResponse> {
-  return requestJson<DebugRetrieveResponse>('/debug/retrieve', {
+  return adminRequestJson<DebugRetrieveResponse>('/debug/retrieve', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -373,23 +372,25 @@ export interface EvalSummaryResponse {
 }
 
 export async function listQaLogs(limit = 50): Promise<QALogItem[]> {
-  const res = await requestJson<{ items: QALogItem[] }>(`/logs?limit=${limit}`);
+  const res = await adminRequestJson<{ items: QALogItem[] }>(`/logs?limit=${limit}`);
   return res.items;
 }
 
 export function getEvalSummary(): Promise<EvalSummaryResponse> {
-  return requestJson<EvalSummaryResponse>('/eval/summary');
+  return adminRequestJson<EvalSummaryResponse>('/eval/summary');
 }
 
 export function submitQaFeedback(logId: number, rating: -1 | 0 | 1, note = ''): Promise<{ updated: boolean }> {
-  return requestJson<{ updated: boolean }>(`/logs/${logId}/feedback`, {
+  const path = `/logs/${logId}/feedback`;
+  const init = {
     method: 'POST',
     body: JSON.stringify({ rating, note }),
-  });
+  } satisfies RequestInit;
+  return hasGatewaySession() ? adminRequestJson(path, init) : requestJson(path, init);
 }
 
 export function getOptimizationOverview(limit = 500): Promise<OptimizationOverviewResponse> {
-  return requestJson<OptimizationOverviewResponse>(`/optimization/overview?limit=${limit}`);
+  return adminRequestJson<OptimizationOverviewResponse>(`/optimization/overview?limit=${limit}`);
 }
 
 export function draftFaqAnswer(payload: {
@@ -397,7 +398,7 @@ export function draftFaqAnswer(payload: {
   kb_ids?: number[];
   feedback_note?: string;
 }): Promise<{ question: string; draft_answer: string }> {
-  return requestJson<{ question: string; draft_answer: string }>('/optimization/draft-faq', {
+  return adminRequestJson<{ question: string; draft_answer: string }>('/optimization/draft-faq', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
@@ -409,14 +410,14 @@ export function learnFaqEntry(payload: {
   standard_answer: string;
   log_ids: number[];
 }): Promise<Record<string, any>> {
-  return requestJson<Record<string, any>>('/optimization/learn-faq', {
+  return adminRequestJson<Record<string, any>>('/optimization/learn-faq', {
     method: 'POST',
     body: JSON.stringify(payload),
   });
 }
 
 export function ignoreKnowledgeGap(logIds: number[]): Promise<{ ignored: number }> {
-  return requestJson<{ ignored: number }>('/optimization/ignore-gap', {
+  return adminRequestJson<{ ignored: number }>('/optimization/ignore-gap', {
     method: 'POST',
     body: JSON.stringify({ log_ids: logIds }),
   });
@@ -424,7 +425,7 @@ export function ignoreKnowledgeGap(logIds: number[]): Promise<{ ignored: number 
 
 export function clearSemanticCache(kbId?: number): Promise<{ cleared: number; kb_id: number | null }> {
   const q = kbId ? `?kb_id=${kbId}` : '';
-  return requestJson<{ cleared: number; kb_id: number | null }>(`/cache/clear${q}`, {
+  return adminRequestJson<{ cleared: number; kb_id: number | null }>(`/cache/clear${q}`, {
     method: 'POST',
   });
 }
@@ -461,9 +462,14 @@ export async function streamChat(
   callbacks: StreamChatCallbacks,
   signal?: AbortSignal
 ): Promise<void> {
-  const resp = await fetch(`${RAG_BASE}/chat/stream`, {
+  const useGateway = hasGatewaySession();
+  const endpoint = useGateway ? `${GATEWAY_BASE}/chat/stream` : `${RAG_BASE}/chat/stream`;
+  const resp = await fetch(endpoint, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+    headers: {
+      'Content-Type': 'application/json',
+      ...(useGateway ? getGatewayAuthHeader() : getStoredCredentialHeaders()),
+    },
     body: JSON.stringify(payload),
     signal,
   });
@@ -479,31 +485,16 @@ export async function streamChat(
     throw new Error(`流式问答请求失败：${detail}`);
   }
 
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder('utf-8');
-  let buffer = '';
   let streamError: string | null = null;
 
-  const dispatchBlock = (rawBlock: string) => {
-    const lines = rawBlock.split(/\r?\n/);
-    let eventName = 'message';
-    const dataLines: string[] = [];
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trim());
-      }
-    }
-    if (!dataLines.length) return;
-    const dataStr = dataLines.join('\n');
+  await consumeSse(resp, ({ event, data }) => {
     try {
-      const parsed = JSON.parse(dataStr);
-      if (eventName === 'status') callbacks.onStatus?.(parsed);
-      else if (eventName === 'citations') callbacks.onCitations?.(parsed);
-      else if (eventName === 'delta') callbacks.onDelta?.(parsed.content ?? '');
-      else if (eventName === 'done') callbacks.onDone?.(parsed);
-      else if (eventName === 'error') {
+      const parsed = JSON.parse(data);
+      if (event === 'status') callbacks.onStatus?.(parsed);
+      else if (event === 'citations') callbacks.onCitations?.(parsed);
+      else if (event === 'delta') callbacks.onDelta?.(parsed.content ?? '');
+      else if (event === 'done') callbacks.onDone?.(parsed);
+      else if (event === 'error') {
         const errMsg = String(parsed?.message || '流式生成发生异常');
         streamError = errMsg;
         callbacks.onError?.(errMsg);
@@ -511,27 +502,50 @@ export async function streamChat(
     } catch {
       // ignore malformed chunk
     }
-  };
+  });
 
-  try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      buffer += decoder.decode(value, { stream: true });
-      const blocks = buffer.split(/\r?\n\r?\n/);
-      buffer = blocks.pop() ?? '';
-      for (const block of blocks) {
-        if (block.trim()) dispatchBlock(block);
-      }
-    }
-    buffer += decoder.decode();
-    if (buffer.trim()) {
-      dispatchBlock(buffer);
-    }
-  } finally {
-    reader.releaseLock();
-  }
   if (streamError) {
     throw new Error(streamError);
   }
+}
+
+export async function listContactRequests(params: {
+  status?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ items: ContactRequestItem[]; limit: number; offset: number }> {
+  const query = new URLSearchParams();
+  if (params.status) query.set('status', params.status);
+  query.set('limit', String(params.limit ?? 50));
+  query.set('offset', String(params.offset ?? 0));
+  return adminRequestJson(`/contact?${query.toString()}`);
+}
+
+export async function updateContactRequest(
+  id: number,
+  status: ContactRequestItem['status'],
+): Promise<{ item: { id: number; status: string; updated_at: string } }> {
+  return adminRequestJson(`/contact/${id}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export async function downloadContactRequestsCsv(): Promise<void> {
+  const useGateway = hasGatewaySession();
+  const base = useGateway ? ADMIN_GATEWAY_BASE : RAG_BASE;
+  const headers = useGateway ? getGatewayAuthHeader() : getStoredCredentialHeaders();
+  const resp = await fetch(`${base}/contact/export.csv`, { headers });
+  if (!resp.ok) {
+    throw new Error(`${resp.status} ${resp.statusText}`);
+  }
+  const blob = await resp.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'contact-requests.csv';
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
 }

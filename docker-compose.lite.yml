@@ -1,0 +1,124 @@
+# ============================================================
+# Huida（慧答）低配部署：pgvector + Java 网关 + Python AI + Nginx
+# 相比完整版去掉 ParadeDB、Redis、MCP；BM25 自动回退 Python jieba。
+# 适用：2C4G / 4C4G 单机，保留 JWT/RBAC、Agent、Text2SQL、审批台。
+# 用法：cp .env.lite.example .env.lite && 填写密钥
+#       docker compose --env-file .env.lite -f docker-compose.lite.yml up -d --build
+#       生产可设 HUIDA_ENV_FILE=.env.prod 并指向生产环境文件
+# ============================================================
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-huida}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      POSTGRES_DB: ${POSTGRES_DB:-huida}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:-readonly_dev_only}
+    command:
+      - postgres
+      - -c
+      - shared_buffers=192MB
+      - -c
+      - effective_cache_size=512MB
+      - -c
+      - work_mem=6MB
+      - -c
+      - maintenance_work_mem=96MB
+      - -c
+      - max_connections=30
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5433}:5432"
+    volumes:
+      - huida_lite_pg_data:/var/lib/postgresql/data
+      - ./src/huida/db/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./src/huida/db/agent_biz_schema.sql:/docker-entrypoint-initdb.d/02-agent-biz-schema.sql:ro
+      - ./infra/init-readonly-role.sh:/docker-entrypoint-initdb.d/03-readonly-role.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-huida} -d ${POSTGRES_DB:-huida}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    shm_size: 128mb
+    mem_limit: 768m
+
+  gateway:
+    build:
+      context: ./gateway-java
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      GATEWAY_PORT: 8090
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:-change-me-in-prod-at-least-32-chars-secret-key}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      RAG_ENGINE_BASE_URL: http://api:8000
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-huida}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-huida}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-huida_dev_only}
+      GATEWAY_RATE_LIMIT_REDIS_ENABLED: "false"
+      JAVA_OPTS: >-
+        -Xms64m -Xmx320m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC
+        -XX:+ExitOnOutOfMemoryError -Djava.security.egd=file:/dev/./urandom
+        -Dgateway.rate-limit.redis-enabled=false
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8090}:8090"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    mem_limit: 640m
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    env_file:
+      - path: ${HUIDA_ENV_FILE:-.env.lite}
+        required: false
+    environment:
+      APP_ENV: ${APP_ENV:-development}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:-huida_dev_only}@postgres:5432/${POSTGRES_DB:-huida}
+      READONLY_DATABASE_URL: postgresql://readonly_analyst:${READONLY_DB_PASSWORD:-readonly_dev_only}@postgres:5432/${POSTGRES_DB:-huida}
+      JAVA_BIZ_BASE_URL: http://gateway:8090
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:-huida-internal-dev-token-change-in-prod}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-}
+      WIDGET_API_KEY: ${WIDGET_API_KEY:-}
+      # 无 Redis：Python 公网配额 fail-open；Java 已切本地限流
+      REDIS_URL: ""
+      MCP_SERVER_URL: ""
+      OMP_NUM_THREADS: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      MALLOC_ARENA_MAX: "2"
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    volumes:
+      - ./data:/app/data
+      - ./eval/results:/app/eval/results
+    depends_on:
+      postgres:
+        condition: service_healthy
+      gateway:
+        condition: service_started
+    mem_limit: 1g
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8088}:80"
+    volumes:
+      - ./web/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      gateway:
+        condition: service_healthy
+    mem_limit: 96m
+
+volumes:
+  huida_lite_pg_data:

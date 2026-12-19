@@ -62,6 +62,7 @@ def build_citation_context(
                 "doc_id": cand.doc_id,
                 "kb_id": cand.kb_id,
                 "filename": cand.filename,
+                "source_url": cand.source_url,
                 "page_no": cand.page_no,
                 "heading_path": cand.heading_path,
                 "snippet": cand.content,

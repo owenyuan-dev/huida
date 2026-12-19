@@ -1,0 +1,84 @@
+# 公网生产覆盖：Caddy 自动 HTTPS + 强制生产密钥
+# 用法：docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+
+services:
+  caddy:
+    image: caddy:2.11-alpine
+    container_name: huida-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      KB_DOMAIN: ${KB_DOMAIN:?请设置 KB_DOMAIN，例如 kb.owenyuan.dev}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+
+  paradedb:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?请设置强密码}
+      READONLY_DB_PASSWORD: ${READONLY_DB_PASSWORD:?请设置只读账号密码}
+    volumes:
+      - ./infra/init-readonly-role.sh:/docker-entrypoint-initdb.d/03-readonly-role.sh:ro
+
+  gateway:
+    environment:
+      APP_ENV: production
+      GATEWAY_JWT_SECRET: ${GATEWAY_JWT_SECRET:?请设置至少 32 字符随机密钥}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?请设置内部服务令牌}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?请设置管理员密钥}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:?请设置强密码}
+
+  api:
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-huida}:${POSTGRES_PASSWORD:?}@paradedb:5432/${POSTGRES_DB:-huida}
+      READONLY_DATABASE_URL: postgresql://readonly_analyst:${READONLY_DB_PASSWORD:?请设置只读账号密码}@paradedb:5432/${POSTGRES_DB:-huida}
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:?}
+      WIDGET_API_KEY: ${WIDGET_API_KEY:?}
+      CORS_ORIGINS: ${CORS_ORIGINS:?请设置明确域名白名单}
+      PUBLIC_WIDGET_KB_IDS: ${PUBLIC_WIDGET_KB_IDS:-}
+      PUBLIC_WIDGET_KB_IDS_ZH: ${PUBLIC_WIDGET_KB_IDS_ZH:-}
+      PUBLIC_WIDGET_KB_IDS_EN: ${PUBLIC_WIDGET_KB_IDS_EN:-}
+      REDIS_URL: redis://redis:6379/0
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      CONTACT_NOTIFY_ENABLED: ${CONTACT_NOTIFY_ENABLED:-false}
+      TRUST_PROXY_HEADERS: ${TRUST_PROXY_HEADERS:-true}
+      LLM_PROVIDER: ${LLM_PROVIDER:-volcengine}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-dashscope}
+      RERANK_PROVIDER: ${RERANK_PROVIDER:-dashscope}
+      OCR_PROVIDER: ${OCR_PROVIDER:-dashscope}
+      JUDGE_PROVIDER: ${JUDGE_PROVIDER:-dashscope}
+      ARK_API_KEY: ${ARK_API_KEY:-}
+      ARK_BASE_URL: ${ARK_BASE_URL:-https://ark.cn-beijing.volces.com/api/plan/v3}
+      ARK_LLM_MODEL: ${ARK_LLM_MODEL:-deepseek-v4.1-flash}
+      ARK_JUDGE_MODEL: ${ARK_JUDGE_MODEL:-kimi-k3.1-pro}
+      ARK_EMBEDDING_MODEL: ${ARK_EMBEDDING_MODEL:-doubao-embedding-vision-250615}
+      ARK_OCR_MODEL: ${ARK_OCR_MODEL:-doubao-seed-2.1-pro}
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY:-}
+      DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://dashscope.aliyuncs.com/compatible-mode/v1}
+      DASHSCOPE_RERANK_URL: ${DASHSCOPE_RERANK_URL:-https://dashscope.aliyuncs.com/compatible-api/v1/reranks}
+      DASHSCOPE_LLM_MODEL: ${DASHSCOPE_LLM_MODEL:-qwen-plus}
+      DASHSCOPE_EMBEDDING_MODEL: ${DASHSCOPE_EMBEDDING_MODEL:-text-embedding-v4}
+      DASHSCOPE_RERANK_MODEL: ${DASHSCOPE_RERANK_MODEL:-qwen3-rerank}
+      DASHSCOPE_OCR_MODEL: ${DASHSCOPE_OCR_MODEL:-qwen-vl-ocr}
+      DASHSCOPE_JUDGE_MODEL: ${DASHSCOPE_JUDGE_MODEL:-qwen-plus}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1024}
+      RETRIEVAL_TOP_K: ${RETRIEVAL_TOP_K:-20}
+      RERANK_TOP_N: ${RERANK_TOP_N:-5}
+      REFUSAL_THRESHOLD: ${REFUSAL_THRESHOLD:-0.58}
+
+  mcp:
+    environment:
+      INTERNAL_API_TOKEN: ${INTERNAL_API_TOKEN:?}
+
+volumes:
+  caddy_data:
+  caddy_config:

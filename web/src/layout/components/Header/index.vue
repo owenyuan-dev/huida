@@ -6,7 +6,7 @@
       v-if="navMode === 'horizontal' || (navMode === 'horizontal-mix' && mixMenu)"
     >
       <div class="logo" v-if="navMode === 'horizontal'">
-        <img :src="websiteConfig.logo" alt="" />
+        <img :src="websiteConfig.logo" :alt="websiteConfig.title" />
         <h2 v-show="!collapsed" class="title">{{ websiteConfig.title }}</h2>
       </div>
       <AsideMenu
@@ -21,6 +21,9 @@
       <!-- 菜单收起 -->
       <div
         class="ml-1 layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        aria-label="展开或收起菜单"
         @click="handleMenuCollapsed"
       >
         <n-icon size="18" v-if="collapsed">
@@ -34,6 +37,9 @@
       <div
         class="mr-1 layout-header-trigger layout-header-trigger-min"
         v-if="headerSetting.isReload"
+        role="button"
+        tabindex="0"
+        aria-label="刷新页面"
         @click="reloadPage"
       >
         <n-icon size="18">
@@ -76,6 +82,9 @@
         class="layout-header-trigger layout-header-trigger-min"
         v-for="item in iconList"
         :key="item.icon"
+        role="button"
+        tabindex="0"
+        :aria-label="item.tips"
       >
         <n-tooltip placement="bottom">
           <template #trigger>
@@ -87,7 +96,12 @@
         </n-tooltip>
       </div>
       <!--切换全屏-->
-      <div class="layout-header-trigger layout-header-trigger-min">
+      <div
+        class="layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        :aria-label="t('layout.header.fullscreen')"
+      >
         <n-tooltip placement="bottom">
           <template #trigger>
             <n-icon size="18">
@@ -96,16 +110,6 @@
           </template>
           <span>{{ t('layout.header.fullscreen') }}</span>
         </n-tooltip>
-      </div>
-      <!--切换语言-->
-      <div class="layout-header-trigger layout-header-trigger-min">
-        <n-dropdown trigger="hover" :options="localeOptions" @select="localeSelect">
-          <div class="layout-header-trigger layout-header-trigger-min">
-            <n-icon size="18">
-              <TranslationOutlined />
-            </n-icon>
-          </div>
-        </n-dropdown>
       </div>
       <!-- 个人中心 -->
       <div class="layout-header-trigger layout-header-trigger-min">
@@ -118,7 +122,13 @@
         </n-dropdown>
       </div>
       <!--设置-->
-      <div class="layout-header-trigger layout-header-trigger-min" @click="openSetting">
+      <div
+        class="layout-header-trigger layout-header-trigger-min"
+        role="button"
+        tabindex="0"
+        :aria-label="t('layout.header.projectConfig')"
+        @click="openSetting"
+      >
         <n-tooltip placement="bottom-end">
           <template #trigger>
             <n-icon size="18" style="font-weight: bold">
@@ -146,17 +156,14 @@
   import { computed, defineComponent, onBeforeUnmount, reactive, ref, toRefs, unref } from 'vue';
   import { useRoute, useRouter } from 'vue-router';
   import { useI18n } from 'vue-i18n';
-  import { TranslationOutlined } from '@vicons/antd';
   import { tr } from '@/locales';
-  import { LOCALE_OPTIONS, isLocaleType, type LocaleType } from '@/locales/types';
-  import { useLocaleStore } from '@/store/modules/locale';
   import components from './components';
   import ProjectSetting from './ProjectSetting.vue';
   import schoolboy from '@/assets/images/schoolboy.png'
 
   export default defineComponent({
     name: 'PageHeader',
-    components: { ...components, NDialogProvider, ProjectSetting, AsideMenu, TranslationOutlined },
+    components: { ...components, NDialogProvider, ProjectSetting, AsideMenu },
     props: {
       collapsed: {
         type: Boolean,
@@ -172,22 +179,7 @@
       const message = useMessage();
       const dialog = useDialog();
       const { t } = useI18n();
-      const localeStore = useLocaleStore();
       const { navMode, navTheme, headerSetting, menuSetting, crumbsSetting } = useProjectSetting();
-
-      // 语言切换下拉
-      const localeOptions = computed(() =>
-        LOCALE_OPTIONS.map((item) => ({
-          label: item.label,
-          key: item.value,
-          disabled: item.value === localeStore.locale,
-        }))
-      );
-
-      const localeSelect = (key: string) => {
-        if (!isLocaleType(key)) return;
-        localeStore.setLocale(key as LocaleType);
-      };
 
       const drawerSetting = ref();
 
@@ -309,17 +301,6 @@
       // 图标列表
       const iconList = computed(() => [
         {
-          icon: 'SearchOutlined',
-          tips: t('layout.header.search'),
-        },
-        {
-          icon: 'GithubOutlined',
-          tips: t('layout.header.github'),
-          eventObject: {
-            click: () => window.open('https://github.com/jekip/naive-ui-admin'),
-          },
-        },
-        {
           icon: 'LockOutlined',
           tips: t('layout.header.lock'),
           eventObject: {
@@ -327,11 +308,13 @@
           },
         },
       ]);
+      const canManageSystem = computed(() =>
+        userStore.getPermissions.some((item) => item.value === 'system:credentials')
+      );
       const avatarOptions = computed(() => [
-        {
-          label: t('layout.header.personalSetting'),
-          key: 1,
-        },
+        ...(canManageSystem.value
+          ? [{ label: t('route.setting_system'), key: 1 }]
+          : []),
         {
           label: t('layout.header.logout'),
           key: 2,
@@ -342,7 +325,7 @@
       const avatarSelect = (key) => {
         switch (key) {
           case 1:
-            router.push({ name: 'Setting' });
+            router.push({ name: 'system_settings' });
             break;
           case 2:
             doLogout();
@@ -369,8 +352,6 @@
         route,
         dropdownSelect,
         avatarOptions,
-        localeOptions,
-        localeSelect,
         getChangeStyle,
         avatarSelect,
         breadcrumbList,

@@ -83,12 +83,47 @@
     }, 1000);
   };
 
+  let a11yObserver: MutationObserver | null = null;
+
+  function applyA11yFixes(root: ParentNode) {
+    root.querySelectorAll('[role="heading"]:not([aria-level])').forEach((el) => {
+      el.setAttribute('aria-level', '3');
+    });
+    root.querySelectorAll('i.n-icon[role="img"]:not([aria-label]):not([aria-hidden])').forEach((el) => {
+      el.setAttribute('aria-hidden', 'true');
+    });
+    root.querySelectorAll('img:not([alt])').forEach((el) => {
+      el.setAttribute('alt', '');
+    });
+    root.querySelectorAll('button:not([aria-label]):not([title])').forEach((btn) => {
+      if ((btn.textContent || '').trim()) return;
+      const inputNumber = btn.closest('.n-input-number');
+      if (inputNumber) {
+        const steppers = Array.from(inputNumber.querySelectorAll('button'));
+        btn.setAttribute('aria-label', btn === steppers[0] ? '减少数值' : '增加数值');
+        return;
+      }
+      btn.setAttribute('aria-label', '操作');
+    });
+  }
+
   onMounted(() => {
     document.addEventListener('mousedown', timekeeping);
+    applyA11yFixes(document);
+    a11yObserver = new MutationObserver((mutations) => {
+      for (const mutation of mutations) {
+        mutation.addedNodes.forEach((node) => {
+          if (node instanceof Element) applyA11yFixes(node);
+        });
+      }
+    });
+    a11yObserver.observe(document.body, { childList: true, subtree: true });
   });
 
   onUnmounted(() => {
     if (timer) clearInterval(timer);
     document.removeEventListener('mousedown', timekeeping);
+    a11yObserver?.disconnect();
+    a11yObserver = null;
   });
 </script>

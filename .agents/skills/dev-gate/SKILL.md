@@ -23,3 +23,4 @@ metadata:
 1. **证据优先**：每一条通过项必须附带真实文件、命令输出或测试记录，禁止口头“应该没问题”。
 2. **一票否决项**：存在未清零 `[CRITICAL]`、明文密钥风险、未豁免破坏性迁移、或高风险链路无回滚预案时，直接判 **No-Go / Blocked**。
 3. **复利闭环**：`retro` 产出的高频同类故障，必须明确“写入 `.agents/memory/`”还是“下沉为自动化 Hook/Lint/单测规则”，避免下次重犯。
+4. **变更单可验证**：`dod` / `release` 前运行 `npm run ai:change:validate --all`；归档前确认任务全部勾选，再运行 `npm run ai:change:archive <slug>`。
