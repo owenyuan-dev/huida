@@ -15,7 +15,8 @@ RUN mvn -B -q package -DskipTests
 FROM ${JRE_IMAGE} AS runtime
 WORKDIR /app
 
-RUN apk add --no-cache curl \
+RUN apk upgrade --no-cache \
+    && apk add --no-cache curl \
     && addgroup -S -g 10001 huida \
     && adduser -S -u 10001 -G huida huida
 
