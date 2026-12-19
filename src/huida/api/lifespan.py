@@ -33,7 +33,11 @@ async def lifespan(_app: FastAPI):
     settings.validate_production()
     Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 
-    repo = DatabaseRepository(settings.database_url)
+    repo = DatabaseRepository(
+        settings.database_url,
+        pool_min_size=settings.db_pool_min_size,
+        pool_max_size=settings.db_pool_max_size,
+    )
     repo.open()
     repo.init_schema()
     stale_count = repo.fail_inflight_documents()

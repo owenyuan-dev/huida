@@ -14,6 +14,7 @@
 - **并发**：单 Python 实例建议 20–40 个并发 SSE；更高并发横向扩展 `api` 并保持 Redis/DB 共享。
 - **LLM**：按 P95 Token/请求 × 日请求量估算成本；`huida_llm_tokens_total` 可直接抓取。
 - **Redis**：限流 key 为短 TTL，内存占用随在线用户数线性增长，建议 ≥ 512 MB。
+- **连接池**：默认 `DB_POOL_MAX_SIZE=20`、`RETRIEVAL_RECALL_WORKERS=32`；多副本时按 `副本数 × 20 <= 数据库 max_connections - 预留连接` 规划。
 
 ## 3. 扩容触发条件
 

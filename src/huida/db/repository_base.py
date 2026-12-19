@@ -14,12 +14,18 @@ from rank_bm25 import BM25Okapi
 class BaseRepository:
     """连接池与进程内 BM25 缓存状态的基类。"""
 
-    def __init__(self, database_url: str) -> None:
+    def __init__(
+        self,
+        database_url: str,
+        *,
+        pool_min_size: int = 2,
+        pool_max_size: int = 20,
+    ) -> None:
         self.database_url = database_url
         self.pool = ConnectionPool(
             conninfo=database_url,
-            min_size=1,
-            max_size=10,
+            min_size=max(1, int(pool_min_size)),
+            max_size=max(1, int(pool_max_size)),
             configure=self._configure_connection,
             open=False,
         )

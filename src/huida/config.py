@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     readonly_database_url: str = "postgresql://readonly_analyst:readonly_dev_only@127.0.0.1:5433/huida"
     embedding_dimensions: int = 1024
     sql_statement_timeout_ms: int = 5000
+    # 数据库连接池与召回线程池（高并发 retrieval/SSE 的核心吞吐参数）
+    db_pool_min_size: int = 2
+    db_pool_max_size: int = 20
+    retrieval_recall_workers: int = 32
 
     # 双后端协作配置（Java 业务治理核心 + FastMCP 桥接）
     java_biz_base_url: str = "http://127.0.0.1:8090"
