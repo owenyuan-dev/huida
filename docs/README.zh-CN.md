@@ -16,6 +16,7 @@
 | [全端嵌入与客服对接指南](./embedded-integration-guide.md) | — | ✅ | 挂件、uni-app、企微、抖音、电商 |
 | [技术选型与架构设计](./tech-stack-architecture.md) | — | ✅ | 设计论证与论文映射 |
 | [项目路线图](./PROJECT-ROADMAP.md) | — | ✅ | 阶段与里程碑 |
+| [开源对标与 v2.1 标杆路线图](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.zh-CN.md) | [English](./OPENSOURCE-BENCHMARK-AND-V2.1-ROADMAP.md) | ✅ | 开源架构对比、P0/P1 源码审计与 v2.1 切片规划 |
 | [笔记](./notes/) | — | ✅ | 演示脚本、SQL/EXPLAIN 调优 |
 
 ## 语言约定
