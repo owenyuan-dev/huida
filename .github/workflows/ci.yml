@@ -192,6 +192,8 @@ jobs:
           EMBEDDING_PROVIDER: stub
           RERANK_PROVIDER: stub
           JUDGE_PROVIDER: stub
+          ADMIN_API_KEY: e2e-admin-key-123456
+          WIDGET_API_KEY: e2e-widget-key-123456
         run: docker compose up -d --build --wait --wait-timeout 300 paradedb redis api gateway web
       - name: Dump stack diagnostics
         if: failure()
@@ -226,7 +228,7 @@ jobs:
       - name: Run deterministic Stub RAG E2E
         run: |
           docker cp scripts/stub_rag_e2e.py huida-api:/tmp/stub_rag_e2e.py
-          docker compose exec -T api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
+          docker compose exec -T -e ADMIN_API_KEY=e2e-admin-key-123456 api python /tmp/stub_rag_e2e.py --base-url http://127.0.0.1:8000
 
       - name: Install web deps and Chromium
         working-directory: web
